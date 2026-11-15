@@ -10,6 +10,7 @@ import { firstLessonId } from '../../lib/lessons'
 import SearchSelect from '../../components/SearchSelect.jsx'
 import { copyText } from '../../lib/clipboard'
 import { filterInternsBySearch, internMatchesQuery } from '../../lib/internSearch'
+import { NAME_FIELDS, properName, withProperNames } from '../../lib/nameCase'
 import Avatar from '../../components/Avatar.jsx'
 import EmptyState from '../../components/EmptyState.jsx'
 import { msg, useI18n } from '../../i18n/I18nContext.jsx'
@@ -101,7 +102,7 @@ export default function InternsTab() {
         ...prev.interns,
         {
           id: uid(),
-          ...rest,
+          ...withProperNames(rest),
           city: manualForm.city === 'Другой' ? cityOther.trim() : manualForm.city,
           groupId,
           attendance: {},
@@ -380,6 +381,12 @@ export default function InternsTab() {
                         className="field-input min-w-[130px]"
                         value={intern[c.key] ?? ''}
                         onChange={(e) => patchIntern(intern.id, { [c.key]: e.target.value })}
+                        // ФИО после правки приводится к обычному написанию (заглавная только первая буква).
+                        onBlur={(e) => {
+                          if (!NAME_FIELDS.includes(c.key)) return
+                          const fixed = properName(e.target.value)
+                          if (fixed !== e.target.value) patchIntern(intern.id, { [c.key]: fixed })
+                        }}
                       />
                     )}
                   </td>

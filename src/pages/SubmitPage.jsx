@@ -5,6 +5,7 @@ import { KZ_CITIES, DEPARTMENTS, GROUP_CAPACITY, REGIONS } from '../lib/constant
 import { uid } from '../store/defaultData'
 import { openGroupsWithSpace } from '../lib/groups'
 import { emptyExamAnswers, emptyExamQuestions } from '../lib/exam'
+import { withProperNames } from '../lib/nameCase'
 import ThemeToggle from '../components/ThemeToggle.jsx'
 import SearchSelect from '../components/SearchSelect.jsx'
 import { msg, useI18n } from '../i18n/I18nContext.jsx'
@@ -107,7 +108,8 @@ export default function SubmitPage() {
           ...prev.interns,
           {
             id: uid(),
-            ...rest,
+            // ФИО сохраняются в обычном написании, даже если анкету заполнили заглавными буквами.
+            ...withProperNames(rest),
             city: form.city === 'Другой' ? cityOther.trim() : form.city,
             groupId,
             attendance: {},

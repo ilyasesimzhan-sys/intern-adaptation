@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../store/StoreContext.jsx'
 import StagePath from '../components/StagePath.jsx'
@@ -57,31 +57,36 @@ const INFO_CARDS = [
   },
 ]
 
+// С какой длины запроса поиск на главной заглядывает в архив (завершённые группы).
+const ARCHIVE_SEARCH_MIN_LENGTH = 2
+
 export default function HomePage() {
   const { t } = useI18n()
   const { data, archiveLoaded, requestArchive } = useStore()
   const { settings, groups, interns, trainers } = data
   const [search, setSearch] = useState('')
-  // Завершённые (архивные) группы и их стажёры загружаются только по кнопке — так открытие главной
-  // не тратит чтения базы на весь архив.
-  const [showArchive, setShowArchive] = useState(false)
+  // Завершённые (архивные) группы на главной не показываются: в списке только открытые для набора и те,
+  // где идёт обучение. Стажёра из архивной группы можно найти только через поиск — архив подгружается
+  // из базы, когда в поиске набрано хотя бы ARCHIVE_SEARCH_MIN_LENGTH символов.
   const activeGroups = groups.filter((g) => !g.archived)
   const archivedCount = groups.length - activeGroups.length
-  const shownGroups = showArchive && archiveLoaded ? groups : activeGroups
   const stage = getCurrentStage(activeGroups, interns)
 
-  function toggleArchive() {
-    if (!showArchive) requestArchive()
-    setShowArchive((v) => !v)
-  }
+  const query = search.trim()
+  const searchArchive = archivedCount > 0 && query.length >= ARCHIVE_SEARCH_MIN_LENGTH
+  const archiveSearching = searchArchive && !archiveLoaded
 
+  useEffect(() => {
+    if (searchArchive) requestArchive()
+  }, [searchArchive, requestArchive])
+
+  const shownGroups = searchArchive && archiveLoaded ? groups : activeGroups
   const groupsInfo = groupsWithCounts(shownGroups, interns).sort(
     (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
   )
   const openGroups = openGroupsWithSpace(groups, interns)
   const collectionOpen = openGroups.length > 0
 
-  const query = search.trim()
   const groupRows = groupsInfo
     .map((g) => {
       const members = interns.filter((i) => i.groupId === g.id)
@@ -184,22 +189,36 @@ export default function HomePage() {
               'Здесь видно, когда каждая группа открылась и закроется. Руководитель может открыть карточку своего стажёра и посмотреть посещаемость, домашние задания и результат экзамена — без входа в систему.',
             )}
           </p>
-          {groupsInfo.length === 0 ? (
+          {groups.length === 0 ? (
             <EmptyState
               icon="🗂️"
-              title={archivedCount > 0 ? t('Сейчас нет текущих групп') : t('Пока нет ни одной группы')}
+              title={t('Пока нет ни одной группы')}
               description={t('Как только тренер создаст группу и откроет приём анкет, она появится здесь.')}
             />
           ) : (
             <>
               <input
-                className="field-input max-w-xs mb-4"
+                className="field-input max-w-xs"
                 placeholder={t('Поиск стажёра по ФИО, городу, подразделению...')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              {groupRows.length === 0 ? (
-                <p className="text-sm text-navy-400 dark:text-navy-500">{t('Совпадений не найдено.')}</p>
+              <p className="text-xs text-navy-400 dark:text-navy-500 mt-1.5 mb-4 min-h-[1px]">
+                {archivedCount > 0 &&
+                  t('Завершённые группы в списке не показываются, но стажёра из такой группы можно найти через поиск.')}
+              </p>
+              {archiveSearching ? (
+                <p className="text-sm text-navy-400 dark:text-navy-500">{t('Идёт поиск, включая завершённые группы...')}</p>
+              ) : groupRows.length === 0 ? (
+                query ? (
+                  <p className="text-sm text-navy-400 dark:text-navy-500">{t('Совпадений не найдено.')}</p>
+                ) : (
+                  <EmptyState
+                    icon="🗂️"
+                    title={t('Сейчас нет текущих групп')}
+                    description={t('Как только тренер создаст группу и откроет приём анкет, она появится здесь.')}
+                  />
+                )
               ) : (
                 <div className="space-y-5">
                   {groupRows.map(({ group: g, members, visibleMembers }) => {
@@ -302,15 +321,6 @@ export default function HomePage() {
                 </div>
               )}
             </>
-          )}
-          {archivedCount > 0 && (
-            <button onClick={toggleArchive} className="btn-secondary text-sm mt-5">
-              {!showArchive
-                ? t('Показать завершённые группы ({n})', { n: archivedCount })
-                : archiveLoaded
-                  ? t('Скрыть завершённые группы')
-                  : t('Загрузка...')}
-            </button>
           )}
         </section>
       </main>
