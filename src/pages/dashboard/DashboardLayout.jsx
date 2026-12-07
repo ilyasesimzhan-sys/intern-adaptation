@@ -17,7 +17,6 @@ const TABS = [
   { to: 'exam', label: msg('Итоговый экзамен') },
   { to: 'rules', label: msg('Правила адаптационной программы') },
   { to: 'trainers', label: msg('Тренеры'), adminOnly: true },
-  { to: 'reports', label: msg('Отчёты') },
   { to: 'archive', label: msg('Архив') },
   { to: 'ispring', label: msg('Логины iSpring') },
   { to: 'knowledge', label: msg('База знаний') },

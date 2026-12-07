@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { doc, onSnapshot } from 'firebase/firestore'
+import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store/StoreContext.jsx'
 import { isTrainerAdmin } from '../../lib/roles'
 import { getDb, hasFirebaseConfig } from '../../lib/firebase'
@@ -7,6 +8,7 @@ import { PRESENCE_DOC } from '../../lib/presence'
 import AvatarEditor from '../../components/AvatarEditor.jsx'
 import Avatar from '../../components/Avatar.jsx'
 import TrainerJournal from '../../components/TrainerJournal.jsx'
+import ReportsPanel from '../../components/ReportsPanel.jsx'
 import { useI18n } from '../../i18n/I18nContext.jsx'
 
 export default function TrainersTab() {
@@ -17,6 +19,12 @@ export default function TrainersTab() {
   const [openPanel, setOpenPanel] = useState({})
   const [lastSeen, setLastSeen] = useState({})
   const admin = isTrainerAdmin(currentTrainer)
+  // Вкладка раздела: список тренеров или отчёты (?view=reports — чтобы старые ссылки вели сюда).
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'reports' ? 'reports' : 'trainers'
+  function changeView(next) {
+    setParams(next === 'reports' ? { view: 'reports' } : {}, { replace: true })
+  }
 
   // Время последнего входа каждого тренера — один небольшой документ app/presence.
   useEffect(() => {
@@ -57,6 +65,42 @@ export default function TrainersTab() {
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-bold">{tr('Тренеры')}</h1>
+
+      <div className="inline-flex p-1 rounded-2xl bg-navy-100/70 dark:bg-navy-800 gap-1">
+        {[
+          { key: 'trainers', icon: '👥', label: tr('Тренеры'), count: data.trainers.length },
+          { key: 'reports', icon: '📊', label: tr('Отчёты') },
+        ].map((v) => (
+          <button
+            key={v.key}
+            onClick={() => changeView(v.key)}
+            className={
+              'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ' +
+              (view === v.key
+                ? 'bg-white text-navy-800 shadow-sm dark:bg-navy-950 dark:text-white'
+                : 'text-navy-500 hover:text-navy-700 dark:text-navy-400 dark:hover:text-navy-200')
+            }
+          >
+            <span>{v.icon}</span>
+            <span>{v.label}</span>
+            {v.count != null && (
+              <span
+                className={
+                  'min-w-[22px] px-1.5 py-0.5 rounded-full text-[11px] ' +
+                  (view === v.key ? 'bg-sky-500 text-white' : 'bg-navy-200/70 text-navy-600 dark:bg-navy-700 dark:text-navy-300')
+                }
+              >
+                {v.count}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {view === 'reports' ? (
+        <ReportsPanel />
+      ) : (
+      <>
       <p className="text-sm text-navy-500 dark:text-navy-400">
         {tr('У каждого тренера — его данные и полная история действий: входы в кабинет, что, где и когда он изменял. Отменить или исправить действие тренера может только главный логин.')}
       </p>
@@ -236,6 +280,8 @@ export default function TrainersTab() {
           )}
         </div>
       </div>
+      </>
+      )}
     </div>
   )
 }

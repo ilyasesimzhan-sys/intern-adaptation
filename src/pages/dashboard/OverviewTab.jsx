@@ -700,11 +700,11 @@ export default function OverviewTab() {
             </div>
           )}
 
-          <div className="text-center">
-            <Link to="../reports" className="text-sm text-sky-600 hover:underline dark:text-sky-400">
+          {admin && (<div className="text-center">
+            <Link to="../trainers?view=reports" className="text-sm text-sky-600 hover:underline dark:text-sky-400">
               {t('Подробные отчёты в Excel →')}
             </Link>
-          </div>
+          </div>)}
         </>
       )}
     </div>

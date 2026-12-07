@@ -19,7 +19,6 @@ import IspringTab from './pages/dashboard/IspringTab.jsx'
 import ArchiveTab from './pages/dashboard/ArchiveTab.jsx'
 import KnowledgeBaseTab from './pages/dashboard/KnowledgeBaseTab.jsx'
 import BackupsTab from './pages/dashboard/BackupsTab.jsx'
-import ReportsTab from './pages/dashboard/ReportsTab.jsx'
 
 function RequireAuth({ children }) {
   const { currentTrainer } = useStore()
@@ -58,7 +57,7 @@ export default function App() {
         <Route path="knowledge" element={<KnowledgeBaseTab />} />
         {/* Журнал действий перенесён в «Тренеры» — старая ссылка ведёт туда. */}
         <Route path="journal" element={<Navigate to="../trainers" replace />} />
-        <Route path="reports" element={<ReportsTab />} />
+        <Route path="reports" element={<Navigate to="../trainers?view=reports" replace />} />
         <Route path="backups" element={<BackupsTab />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
