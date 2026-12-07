@@ -1,17 +1,29 @@
 import { useState } from 'react'
 import { useStore } from '../../store/StoreContext.jsx'
 import { renderTemplate, renderManagerTemplate, buildWhatsAppLink } from '../../lib/whatsapp'
-import { activeVisibleGroups } from '../../lib/roles'
 import { formatDate } from '../../lib/date'
+import { isTrainerAdmin } from '../../lib/roles'
 import { filterInternsBySearch } from '../../lib/internSearch'
 import { useI18n } from '../../i18n/I18nContext.jsx'
+import { compareGroupsFresh } from '../../lib/groupOrder'
 
-function SentBadge({ sentAt, onReset }) {
+// «Написать» только открывает WhatsApp — сайт не знает, ушло ли сообщение на самом деле.
+// Поэтому отметку «Отправлено» тренер ставит сам, отдельной кнопкой, после реальной отправки.
+function SentBadge({ sentAt, onReset, onMark }) {
   const { t } = useI18n()
   if (!sentAt) {
     return (
-      <span className="px-2 py-1 rounded-full text-xs font-semibold bg-navy-100 text-navy-500 dark:bg-navy-800 dark:text-navy-400">
-        {t('Не отправлено')}
+      <span className="inline-flex items-center gap-2">
+        <span className="px-2 py-1 rounded-full text-xs font-semibold bg-navy-100 text-navy-500 dark:bg-navy-800 dark:text-navy-400 whitespace-nowrap">
+          {t('Не отправлено')}
+        </span>
+        <button
+          onClick={onMark}
+          title={t('Нажмите, когда сообщение действительно отправлено в WhatsApp')}
+          className="px-2 py-1 rounded-full text-xs font-semibold border border-success-500 text-success-600 hover:bg-success-50 dark:text-success-400 dark:hover:bg-success-500/10 whitespace-nowrap"
+        >
+          ✓ {t('Отправил(а)')}
+        </button>
       </span>
     )
   }
@@ -44,15 +56,30 @@ export default function WhatsAppTab() {
   const managerTemplate = settings.whatsappManagerTemplate ?? DEFAULT_MANAGER_TEMPLATE
 
   const [search, setSearch] = useState('')
+  const [pickedGroupId, setPickedGroupId] = useState(null)
+  const isAdmin = isTrainerAdmin(currentTrainer)
+  const [pickedTrainerId, setPickedTrainerId] = useState(null)
 
-  const myGroups = activeVisibleGroups(groups, currentTrainer)
-  const myGroupIds = new Set(myGroups.map((g) => g.id))
-  const interns = allInterns.filter((i) => myGroupIds.has(i.groupId))
+  // Тренер видит только свои активные группы. Главный тренер выбирает, чьи группы смотреть (по умолчанию — свои).
+  const activeGroups = groups.filter((g) => !g.archived)
+  const trainersWithGroups = trainers
+    .filter((tr) => tr.id === currentTrainer?.id || activeGroups.some((g) => g.ownerId === tr.id))
+    .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ru'))
+  const viewedTrainerId = isAdmin && pickedTrainerId ? pickedTrainerId : currentTrainer?.id
+
+  const myGroups = activeGroups
+    .filter((g) => g.ownerId === viewedTrainerId)
+    .sort(compareGroupsFresh)
+  const selectedGroup = myGroups.find((g) => g.id === pickedGroupId) || myGroups[0] || null
+  const interns = selectedGroup
+    ? allInterns
+        .filter((i) => i.groupId === selectedGroup.id && !i.withdrawn)
+        .sort((a, b) => `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, 'ru'))
+    : []
 
   // АП считается начавшейся с даты закрытия сбора группы — до этого момента руководителю нечего сообщить.
-  const startedGroups = myGroups.filter((g) => !g.isOpen && g.endDate)
-  const startedGroupIds = new Set(startedGroups.map((g) => g.id))
-  const managerInterns = interns.filter((i) => startedGroupIds.has(i.groupId))
+  const groupStarted = !!selectedGroup && !selectedGroup.isOpen && !!selectedGroup.endDate
+  const managerInterns = groupStarted ? interns : []
 
   const visibleInterns = filterInternsBySearch(interns, search)
   const visibleManagerInterns = filterInternsBySearch(managerInterns, search)
@@ -79,11 +106,35 @@ export default function WhatsAppTab() {
     }))
   }
 
-  if (interns.length === 0) {
+  const trainerPicker = isAdmin && (
+    <div className="space-y-1 max-w-xs">
+      <label className="field-label">{t('Тренер')}</label>
+      <select
+        className="field-input"
+        value={viewedTrainerId || ''}
+        onChange={(e) => {
+          setPickedTrainerId(e.target.value)
+          setPickedGroupId(null)
+        }}
+      >
+        {trainersWithGroups.map((tr) => (
+          <option key={tr.id} value={tr.id}>
+            {tr.name}
+            {tr.id === currentTrainer?.id ? ` (${t('я')})` : ''}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+
+  if (myGroups.length === 0) {
     return (
       <div className="space-y-6">
         <h1 className="text-xl font-bold">{t('Рассылка WhatsApp')}</h1>
-        <p className="text-navy-400 dark:text-navy-500">{t('Пока нет ни одного стажёра.')}</p>
+        {trainerPicker}
+        <p className="text-navy-400 dark:text-navy-500">
+          {viewedTrainerId === currentTrainer?.id ? t('У вас нет активных групп.') : t('У этого тренера нет активных групп.')}
+        </p>
       </div>
     )
   }
@@ -91,6 +142,28 @@ export default function WhatsAppTab() {
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-bold">{t('Рассылка WhatsApp')}</h1>
+
+      {trainerPicker}
+
+      <div className="flex flex-wrap gap-2">
+        {myGroups.map((g) => (
+          <button
+            key={g.id}
+            onClick={() => setPickedGroupId(g.id)}
+            className={
+              g.id === selectedGroup?.id
+                ? 'px-3 py-1.5 rounded-full text-sm font-semibold bg-navy-700 text-white dark:bg-navy-200 dark:text-navy-900'
+                : 'px-3 py-1.5 rounded-full text-sm font-semibold bg-navy-100 text-navy-600 hover:bg-navy-200 dark:bg-navy-800 dark:text-navy-300 dark:hover:bg-navy-700'
+            }
+          >
+            {g.name}
+          </button>
+        ))}
+      </div>
+
+      {interns.length === 0 && (
+        <p className="text-navy-400 dark:text-navy-500">{t('В этой группе пока нет стажёров.')}</p>
+      )}
 
       <input
         className="field-input max-w-xs"
@@ -143,14 +216,17 @@ export default function WhatsAppTab() {
                     <td className="py-2 pr-3">{groupName}</td>
                     <td className="py-2 pr-3 whitespace-nowrap">{i.phone}</td>
                     <td className="py-2 pr-3">
-                      <SentBadge sentAt={i.whatsappSentAt} onReset={() => resetSent(i.id, 'whatsappSentAt')} />
+                      <SentBadge
+                        sentAt={i.whatsappSentAt}
+                        onReset={() => resetSent(i.id, 'whatsappSentAt')}
+                        onMark={() => markSent(i.id, 'whatsappSentAt')}
+                      />
                     </td>
                     <td className="py-2 pr-3">
                       <a
                         href={buildWhatsAppLink(i.phone, text)}
                         target="_blank"
                         rel="noreferrer"
-                        onClick={() => markSent(i.id, 'whatsappSentAt')}
                         className="btn-success text-xs px-3 py-1.5"
                       >
                         {t('Написать')}
@@ -182,7 +258,7 @@ export default function WhatsAppTab() {
 
         {managerInterns.length === 0 ? (
           <p className="text-navy-400 dark:text-navy-500 text-sm">
-            {t('Пока нет групп с закрытым сбором — рассылка руководителям станет доступна, когда группа закроется и начнётся обучение.')}
+            {t('Сбор в эту группу ещё не закрыт — рассылка руководителям станет доступна, когда группа закроется и начнётся обучение.')}
           </p>
         ) : (
           <div className="card overflow-x-auto">
@@ -221,6 +297,7 @@ export default function WhatsAppTab() {
                         <SentBadge
                           sentAt={i.whatsappManagerSentAt}
                           onReset={() => resetSent(i.id, 'whatsappManagerSentAt')}
+                          onMark={() => markSent(i.id, 'whatsappManagerSentAt')}
                         />
                       </td>
                       <td className="py-2 pr-3">
@@ -228,7 +305,6 @@ export default function WhatsAppTab() {
                           href={buildWhatsAppLink(i.managerContact, text)}
                           target="_blank"
                           rel="noreferrer"
-                          onClick={() => markSent(i.id, 'whatsappManagerSentAt')}
                           className="btn-success text-xs px-3 py-1.5"
                         >
                           {t('Написать')}

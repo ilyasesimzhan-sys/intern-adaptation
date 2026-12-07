@@ -21,7 +21,6 @@ const TABS = [
   { to: 'archive', label: msg('Архив') },
   { to: 'ispring', label: msg('Логины iSpring') },
   { to: 'knowledge', label: msg('База знаний') },
-  { to: 'journal', label: msg('Журнал действий'), adminOnly: true },
   { to: 'backups', label: msg('Резервные копии'), adminOnly: true },
 ]
 

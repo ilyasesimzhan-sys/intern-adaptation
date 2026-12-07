@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
-import { collection, doc, limit, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore'
-import { useStore, LOG_PREFIX } from '../../store/StoreContext.jsx'
-import { getDb, hasFirebaseConfig } from '../../lib/firebase'
-import { isTrainerAdmin } from '../../lib/roles'
-import { formatDate } from '../../lib/date'
+import { useEffect, useState } from 'react'
+import { collection, doc, documentId, limit, onSnapshot, orderBy, query, setDoc, where } from 'firebase/firestore'
+import { useStore, LOG_PREFIX } from '../store/StoreContext.jsx'
+import { getDb, hasFirebaseConfig } from '../lib/firebase'
+import { isTrainerAdmin } from '../lib/roles'
+import { formatDate } from '../lib/date'
 import {
   applyCorrections,
   changedSince,
@@ -12,36 +12,57 @@ import {
   describeEntry,
   entityName,
   revertEntry,
-} from '../../lib/journal'
-import { msg, useI18n } from '../../i18n/I18nContext.jsx'
+} from '../lib/journal'
+import { msg, useI18n } from '../i18n/I18nContext.jsx'
 
-const PAGE = 100
+const PAGE = 50
 
-export default function JournalTab() {
+// Вид записи — для цветного значка в ленте.
+const KINDS = {
+  visit: { icon: '🔑', label: msg('Вход в кабинет'), cls: 'bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400' },
+  add: { icon: '➕', label: msg('Добавление'), cls: 'bg-success-50 text-success-600 dark:bg-success-500/20 dark:text-success-400' },
+  remove: { icon: '🗑', label: msg('Удаление'), cls: 'bg-danger-50 text-danger-500 dark:bg-danger-500/20 dark:text-danger-400' },
+  undo: { icon: '↩', label: msg('Отмена действия'), cls: 'bg-warning-50 text-warning-600 dark:bg-warning-500/20 dark:text-warning-500' },
+  edit: { icon: '✏️', label: msg('Изменение'), cls: 'bg-violet-50 text-violet-600 dark:bg-violet-500/20 dark:text-violet-400' },
+}
+
+function entryKind(e) {
+  if (e.kind === 'visit') return 'visit'
+  if (e.undoOf) return 'undo'
+  const changes = e.changes || []
+  if (changes.some((c) => !c.before)) return 'add'
+  if (changes.some((c) => !c.after)) return 'remove'
+  return 'edit'
+}
+
+// Лента действий одного логина (trainerId = null — действия без входа, т.е. анкеты руководителей).
+// Записи грузятся только когда лента раскрыта: запрос по trainerId, новые сверху (id записи растёт со временем).
+// Отменять и исправлять действия может только главный тренер.
+export default function TrainerJournal({ trainerId }) {
   const { t, formatDateTime } = useI18n()
   const { data, update, currentTrainer, requestArchive } = useStore()
   const admin = isTrainerAdmin(currentTrainer)
   const [entries, setEntries] = useState(null)
   const [error, setError] = useState('')
   const [shown, setShown] = useState(PAGE)
-  const [trainerFilter, setTrainerFilter] = useState('')
   const [openId, setOpenId] = useState(null)
-  // Подтверждение отмены: { id, conflicts: [...] }
   const [confirming, setConfirming] = useState(null)
-  // Корректировка: { id, fields: [...], values: { [key]: value } }
   const [correcting, setCorrecting] = useState(null)
   const [savedId, setSavedId] = useState(null)
 
-  // Записи журнала могут касаться стажёров архивных групп — для отмены и исправления нужны все данные.
+  // Записи могут касаться стажёров архивных групп — для отмены и исправления нужны все данные.
   useEffect(() => {
     if (admin) requestArchive()
   }, [admin, requestArchive])
 
-  // Каждая загруженная запись — одно чтение Firestore, поэтому грузим с небольшим запасом к показанным,
-  // а «Показать ещё» догружает следующую порцию.
   useEffect(() => {
     if (!hasFirebaseConfig || !admin) return
-    const q = query(collection(getDb(), 'app'), orderBy('at', 'desc'), limit(shown + PAGE))
+    const q = query(
+      collection(getDb(), 'app'),
+      where('trainerId', '==', trainerId),
+      orderBy(documentId(), 'desc'),
+      limit(shown + 1),
+    )
     return onSnapshot(
       q,
       (snap) => setEntries(snap.docs.map((d) => d.data()).filter((e) => e.id?.startsWith(LOG_PREFIX))),
@@ -50,18 +71,10 @@ export default function JournalTab() {
         setError(msg('Не удалось загрузить журнал.'))
       },
     )
-  }, [admin, shown])
-
-  const filtered = useMemo(
-    () => (entries || []).filter((e) => !trainerFilter || (e.trainerId || 'guest') === trainerFilter),
-    [entries, trainerFilter],
-  )
-
-  if (!admin) {
-    return <p className="text-navy-400 dark:text-navy-500">{t('Журнал действий доступен только администратору.')}</p>
-  }
+  }, [admin, trainerId, shown])
 
   function askUndo(entry) {
+    setCorrecting(null)
     setConfirming({ id: entry.id, conflicts: changedSince(entry, data) })
   }
 
@@ -117,46 +130,53 @@ export default function JournalTab() {
     return f.type === 'date' ? formatDate(value) : value
   }
 
+  if (error) return <p className="text-sm text-danger-500">{t(error)}</p>
+  if (!entries) return <p className="text-sm text-navy-400 dark:text-navy-500">{t('Загрузка журнала...')}</p>
+  if (entries.length === 0) {
+    return <p className="text-sm text-navy-400 dark:text-navy-500">{t('Действий пока нет.')}</p>
+  }
+
+  const visible = entries.slice(0, shown)
+  let lastDay = null
+
   return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-bold">{t('Журнал действий')}</h1>
-      <p className="text-sm text-navy-500 dark:text-navy-400">
-        {t('Все изменения, сделанные любыми логинами: кто, что и когда. Кнопка «Отменить» возвращает затронутые записи в состояние до этого действия — например, снова объединяет поделённую группу или возвращает удалённого стажёра. Кнопка «Исправить» позволяет поправить то, что внёс тренер (ФИО, названия, даты, комментарии), не отменяя действие целиком. Подряд идущие правки одного поля (набор текста) собраны в одну запись.')}
-      </p>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <select className="field-input max-w-xs" value={trainerFilter} onChange={(e) => setTrainerFilter(e.target.value)}>
-          <option value="">{t('Все логины')}</option>
-          {data.trainers.map((tr) => (
-            <option key={tr.id} value={tr.id}>
-              {tr.name} ({tr.login})
-            </option>
-          ))}
-          <option value="guest">{t('Без входа (анкеты)')}</option>
-        </select>
-        {entries && <span className="text-sm text-navy-400 dark:text-navy-500">{t('Записей: {n}', { n: filtered.length })}</span>}
-      </div>
-
-      {error && <p className="text-sm text-danger-500">{t(error)}</p>}
-      {!entries && !error && <p className="text-navy-400 dark:text-navy-500">{t('Загрузка журнала...')}</p>}
-      {entries && filtered.length === 0 && (
-        <p className="text-navy-400 dark:text-navy-500">{t('Записей пока нет — журнал ведётся с момента его появления.')}</p>
-      )}
-
-      {filtered.length > 0 && (
-        <div className="card divide-y divide-navy-50 dark:divide-navy-800 !p-0 overflow-hidden">
-          {filtered.slice(0, shown).map((e) => {
-            const who = e.trainerId ? `${e.trainerName || '—'}${e.trainerLogin ? ` (${e.trainerLogin})` : ''}` : t('Без входа')
-            const isOpen = openId === e.id
-            const canCorrect = correcting?.id !== e.id && correctableFields(e, data).length > 0
-            return (
-              <div key={e.id} className="p-3 sm:p-4 space-y-2">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
+    <div className="space-y-1">
+      {visible.map((e) => {
+        const day = (e.at || '').slice(0, 10)
+        const dayHeader = day !== lastDay
+        lastDay = day
+        const kind = KINDS[entryKind(e)]
+        const isVisit = e.kind === 'visit'
+        const isOpen = openId === e.id
+        const canCorrect = !isVisit && correcting?.id !== e.id && correctableFields(e, data).length > 0
+        const canUndo = !isVisit && !e.undoneAt && confirming?.id !== e.id && (e.changes || []).length > 0
+        return (
+          <div key={e.id}>
+            {dayHeader && (
+              <div className="sticky top-0 z-[1] pt-3 pb-1 text-xs font-bold uppercase tracking-wide text-navy-400 dark:text-navy-500 bg-white/90 dark:bg-navy-900/90 backdrop-blur-sm">
+                📅 {formatDate(day)}
+              </div>
+            )}
+            <div
+              className={
+                'flex gap-3 rounded-xl px-3 py-2 transition-colors ' +
+                (isVisit ? 'bg-sky-50/50 dark:bg-sky-500/5' : 'hover:bg-navy-50 dark:hover:bg-navy-800/60') +
+                (e.undoneAt ? ' opacity-60' : '')
+              }
+            >
+              <span className={'w-8 h-8 shrink-0 rounded-full grid place-items-center text-sm ' + kind.cls} title={t(kind.label)}>
+                {kind.icon}
+              </span>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
                     <div className="text-xs text-navy-400 dark:text-navy-500">
-                      {formatDateTime(e.at, { seconds: true })} · <span className="font-semibold text-navy-600 dark:text-navy-300">{who}</span>
+                      {formatDateTime(e.at, { seconds: true })}
+                      {trainerId === null && e.trainerName ? ` · ${e.trainerName}` : ''}
                     </div>
-                    <div className="font-medium break-words">{describeEntry(e, data.groups, t)}</div>
+                    <div className={'break-words ' + (isVisit ? 'text-sm text-sky-700 dark:text-sky-300' : 'font-medium')}>
+                      {isVisit ? t('Вошёл(ла) в кабинет') : describeEntry(e, data.groups, t)}
+                    </div>
                     {e.undoneAt && (
                       <div className="text-xs text-warning-600 dark:text-warning-500 mt-0.5">
                         {t('Отменено {date}', { date: formatDateTime(e.undoneAt, { seconds: true }) })}
@@ -164,26 +184,28 @@ export default function JournalTab() {
                       </div>
                     )}
                   </div>
-                  <div className="flex gap-2 shrink-0">
-                    <button onClick={() => setOpenId(isOpen ? null : e.id)} className="btn-secondary text-xs px-3 py-1.5">
-                      {isOpen ? t('Скрыть') : t('Подробнее')}
-                    </button>
-                    {canCorrect && (
-                      <button onClick={() => startCorrection(e)} className="btn-secondary text-xs px-3 py-1.5">
-                        {t('✏️ Исправить')}
+                  {!isVisit && (
+                    <div className="flex flex-wrap gap-1.5 shrink-0">
+                      <button onClick={() => setOpenId(isOpen ? null : e.id)} className="btn-secondary text-xs px-2.5 py-1">
+                        {isOpen ? t('Скрыть') : t('Подробнее')}
                       </button>
-                    )}
-                    {!e.undoneAt && confirming?.id !== e.id && (
-                      <button onClick={() => askUndo(e)} className="btn-secondary text-xs px-3 py-1.5">
-                        {t('↩ Отменить')}
-                      </button>
-                    )}
-                  </div>
+                      {admin && canCorrect && (
+                        <button onClick={() => startCorrection(e)} className="btn-secondary text-xs px-2.5 py-1">
+                          {t('✏️ Исправить')}
+                        </button>
+                      )}
+                      {admin && canUndo && (
+                        <button onClick={() => askUndo(e)} className="btn-secondary text-xs px-2.5 py-1">
+                          {t('↩ Отменить')}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {isOpen && (
-                  <ul className="text-sm list-disc pl-5 text-navy-600 dark:text-navy-300 space-y-0.5">
-                    {e.changes.map((c) => (
+                  <ul className="text-sm list-disc pl-5 text-navy-600 dark:text-navy-300 space-y-0.5 animate-fadein">
+                    {(e.changes || []).map((c) => (
                       <li key={`${c.coll}/${c.id}`}>{describeChange(c, data.groups, t)}</li>
                     ))}
                   </ul>
@@ -194,11 +216,10 @@ export default function JournalTab() {
                 )}
 
                 {correcting?.id === e.id && (
-                  <div className="rounded-lg border border-sky-500/30 bg-sky-50 dark:bg-sky-500/10 p-3 space-y-3 text-sm">
+                  <div className="rounded-lg border border-sky-500/30 bg-sky-50 dark:bg-sky-500/10 p-3 space-y-3 text-sm animate-fadein">
                     <p className="font-semibold">{t('Исправьте нужные поля. Сейчас в полях — текущие значения на сайте.')}</p>
                     {correcting.fields.map((f) => {
-                      const set = (value) =>
-                        setCorrecting((c) => ({ ...c, values: { ...c.values, [f.key]: value } }))
+                      const set = (value) => setCorrecting((c) => ({ ...c, values: { ...c.values, [f.key]: value } }))
                       const value = correcting.values[f.key] ?? ''
                       return (
                         <label key={f.key} className="block space-y-1">
@@ -208,12 +229,7 @@ export default function JournalTab() {
                           {f.type === 'textarea' ? (
                             <textarea className="field-input" rows={2} value={value} onChange={(ev) => set(ev.target.value)} />
                           ) : (
-                            <input
-                              type={f.type}
-                              className="field-input"
-                              value={value}
-                              onChange={(ev) => set(ev.target.value)}
-                            />
+                            <input type={f.type} className="field-input" value={value} onChange={(ev) => set(ev.target.value)} />
                           )}
                           <span className="block text-xs text-navy-400 dark:text-navy-500">
                             {f.beforeValue !== null && (
@@ -238,7 +254,7 @@ export default function JournalTab() {
                 )}
 
                 {confirming?.id === e.id && (
-                  <div className="rounded-lg border border-warning-500/30 bg-warning-50 dark:bg-warning-500/10 p-3 space-y-2 text-sm">
+                  <div className="rounded-lg border border-warning-500/30 bg-warning-50 dark:bg-warning-500/10 p-3 space-y-2 text-sm animate-fadein">
                     <p className="font-semibold">{t('Отменить это действие? Затронутые записи вернутся в состояние до него.')}</p>
                     {confirming.conflicts.length > 0 && (
                       <div className="text-warning-600 dark:text-warning-500">
@@ -261,15 +277,17 @@ export default function JournalTab() {
                   </div>
                 )}
               </div>
-            )
-          })}
-        </div>
-      )}
+            </div>
+          </div>
+        )
+      })}
 
-      {(filtered.length > shown || (entries || []).length >= shown + PAGE) && (
-        <button onClick={() => setShown((n) => n + PAGE)} className="btn-secondary">
-          {t('Показать ещё')}
-        </button>
+      {entries.length > shown && (
+        <div className="pt-2">
+          <button onClick={() => setShown((n) => n + PAGE)} className="btn-secondary text-sm">
+            {t('Показать ещё')}
+          </button>
+        </div>
       )}
     </div>
   )

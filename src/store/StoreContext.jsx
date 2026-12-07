@@ -3,6 +3,7 @@ import { doc, collection, onSnapshot, setDoc, deleteDoc, query, where } from 'fi
 import { makeDefaultData } from './defaultData'
 import { getDb, hasFirebaseConfig } from '../lib/firebase'
 import { isPastCloseDeadline, AUTO_CLOSE_TIME } from '../lib/groups'
+import { recordVisit } from '../lib/presence'
 import { useI18n } from '../i18n/I18nContext.jsx'
 
 const STORAGE_KEY = 'intern-adaptation:data'
@@ -328,6 +329,7 @@ export function StoreProvider({ children }) {
       if (trainer) {
         localStorage.setItem(AUTH_KEY, trainer.id)
         setTrainerId(trainer.id)
+        recordVisit(trainer, LOG_PREFIX, { force: true })
         return true
       }
       return false
@@ -365,6 +367,12 @@ export function StoreProvider({ children }) {
 
   const currentTrainer = data.trainers.find((t) => t.id === trainerId) || null
   trainerRef.current = currentTrainer
+
+  // Тренер, уже вошедший ранее в этом браузере, открывает кабинет — это тоже вход (не чаще раза в 30 минут).
+  useEffect(() => {
+    if (ready && currentTrainer) recordVisit(currentTrainer, LOG_PREFIX)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, currentTrainer?.id])
 
   if (!ready) {
     return (

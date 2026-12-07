@@ -12,6 +12,7 @@ import Avatar from '../components/Avatar.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { formatDate } from '../lib/date'
 import { msg, useI18n } from '../i18n/I18nContext.jsx'
+import { compareGroupsFresh } from '../lib/groupOrder'
 
 function formatWindow(g, t) {
   const from = formatDate(g.startDate)
@@ -82,7 +83,7 @@ export default function HomePage() {
 
   const shownGroups = searchArchive && archiveLoaded ? groups : activeGroups
   const groupsInfo = groupsWithCounts(shownGroups, interns).sort(
-    (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+    compareGroupsFresh,
   )
   const openGroups = openGroupsWithSpace(groups, interns)
   const collectionOpen = openGroups.length > 0

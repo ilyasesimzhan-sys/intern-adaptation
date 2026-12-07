@@ -1,8 +1,13 @@
 import * as XLSX from 'xlsx'
 
+export const ISPRING_URL = 'https://ispringonline.telecom.kz/'
+
 // Выгрузка данных для создания логинов iSpring: анкетные данные стажёров группы + пустые/заполненные логин и пароль.
-export function downloadIspringReport(group, interns) {
-  const rows = interns.map((i) => ({
+// Сверху файла — кликабельная ссылка на сайт iSpring, под ней через пустую строку — таблица.
+export function downloadIspringReport(group, interns, trainerName = '') {
+  const rows = interns.map((i, idx) => ({
+    '№': idx + 1,
+    Тренер: trainerName,
     Фамилия: i.lastName,
     Имя: i.firstName,
     'Электронная почта': i.email,
@@ -13,7 +18,11 @@ export function downloadIspringReport(group, interns) {
     'Пароль iSpring': i.ispringPassword || '',
   }))
 
-  const sheet = XLSX.utils.json_to_sheet(rows)
+  const sheet = XLSX.utils.aoa_to_sheet([['Сайт iSpring:', ISPRING_URL], []])
+  sheet.B1.l = { Target: ISPRING_URL, Tooltip: 'Открыть сайт iSpring' }
+  XLSX.utils.sheet_add_json(sheet, rows, { origin: 'A3' })
+  sheet['!cols'] = [{ wch: 14 }, { wch: 30 }]
+
   const workbook = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(workbook, sheet, 'iSpring')
 

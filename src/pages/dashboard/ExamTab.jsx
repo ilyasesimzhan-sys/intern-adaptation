@@ -23,8 +23,10 @@ import {
 import { downloadGroupReport } from '../../lib/examReport'
 import { filterInternsBySearch } from '../../lib/internSearch'
 import ExamAnswerList from '../../components/ExamAnswerList.jsx'
+import Avatar from '../../components/Avatar.jsx'
 import { readQuestionsFromFile } from '../../lib/questionBankFile'
 import { msg, useI18n } from '../../i18n/I18nContext.jsx'
+import { compareGroupsFresh } from '../../lib/groupOrder'
 
 function nextAnswerState(value) {
   if (value === null || value === undefined) return true
@@ -40,7 +42,9 @@ export default function ExamTab() {
   const [endComment, setEndComment] = useState('')
   const [trainingId, setTrainingId] = useState(null)
   const [trainingComment, setTrainingComment] = useState('')
-  const [searchByGroup, setSearchByGroup] = useState({})
+  const [pickedGroupId, setPickedGroupId] = useState(null)
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState('all')
   const [archivingId, setArchivingId] = useState(null)
   const admin = isTrainerAdmin(currentTrainer)
   const bank = getQuestionBank(settings)
@@ -111,7 +115,7 @@ export default function ExamTab() {
   }
 
   const myGroups = activeVisibleGroups(data.groups, currentTrainer).sort(
-    (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+    compareGroupsFresh,
   )
 
   function patchSettings(patch) {
@@ -221,229 +225,298 @@ export default function ExamTab() {
     }), { label: `Группа «${data.groups.find((g) => g.id === groupId)?.name || '—'}» отправлена в архив` })
   }
 
-  return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-bold">{t('Итоговый экзамен')}</h1>
-      <p className="text-sm text-navy-500 dark:text-navy-400">
-        {t(
-          'Загрузите файл с вопросами, затем у каждого стажёра нажмите «Выдать вопросы» — ему случайно достанутся {n} вопросов из банка. При пересдаче вопросы, на которые стажёр ответил неверно, повторяются, а верно отвеченные заменяются новыми. Текст вопроса можно поправить вручную прямо в списке.',
-          { n: EXAM_QUESTION_COUNT },
-        )}
-      </p>
+  const group = myGroups.find((g) => g.id === pickedGroupId) || myGroups[0] || null
+  const owner = group ? trainers.find((tr) => tr.id === group.ownerId) : null
+  const groupInterns = group ? allInterns.filter((i) => i.groupId === group.id) : []
+  const interns = groupInterns
+    .filter((i) => !i.withdrawn)
+    .sort((a, b) => `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, 'ru'))
+  const statuses = new Map(interns.map((i) => [i.id, getInternExamStatus(i)]))
+  const bucketCounts = { all: interns.length, todo: 0, retake: 0, passed: 0, out: 0 }
+  interns.forEach((i) => bucketCounts[statusBucket(statuses.get(i.id))]++)
+  const allResolved = interns.length > 0 && interns.every((i) => isInternResolved(statuses.get(i.id)))
+  const withdrawnCount = groupInterns.length - interns.length
+  const visibleInterns = filterInternsBySearch(interns, search).filter(
+    (i) => filter === 'all' || statusBucket(statuses.get(i.id)) === filter,
+  )
 
-      <div className="card space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">{t('Банк вопросов')}</h2>
-            <p className="text-sm text-navy-500 dark:text-navy-400">
-              {bank.length > 0 ? t('В банке {n} вопросов.', { n: bank.length }) : t('Банк вопросов пока пуст.')}{' '}
-              {t('Файл Excel: один вопрос в строке, в первом столбце. Новый файл полностью заменяет прежний список.')}
-            </p>
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-bold">{t('Итоговый экзамен')}</h1>
+        {myGroups.length > 0 && (
+          <select
+            className="field-input max-w-md"
+            value={group?.id || ''}
+            onChange={(e) => {
+              setPickedGroupId(e.target.value)
+              setFilter('all')
+              setArchivingId(null)
+            }}
+          >
+            {myGroups.map((g) => {
+              const o = trainers.find((tr) => tr.id === g.ownerId)
+              return (
+                <option key={g.id} value={g.id}>
+                  {g.name} — {o ? o.name : t('без тренера')}
+                </option>
+              )
+            })}
+          </select>
+        )}
+      </div>
+
+      {/* Банк вопросов и правила — компактно, раскрываются по кнопке */}
+      <div className="grid md:grid-cols-2 gap-3">
+        <div className="card p-4 space-y-3 border-l-4 border-l-violet-500">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 shrink-0 rounded-xl grid place-items-center text-xl bg-violet-50 dark:bg-violet-500/15">📚</span>
+            <div className="flex-1 min-w-0">
+              <h2 className="font-semibold">{t('Банк вопросов')}</h2>
+              <p className="text-xs text-navy-500 dark:text-navy-400">
+                {bank.length > 0 ? t('В банке {n} вопросов.', { n: bank.length }) : t('Банк вопросов пока пуст.')}{' '}
+                {t('Каждому стажёру — {n} случайных.', { n: EXAM_QUESTION_COUNT })}
+              </p>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            <label className="btn-primary text-xs px-3 py-1.5 cursor-pointer">
+              ⬆ {bank.length > 0 ? t('Загрузить новый файл') : t('Загрузить файл')}
+              <input type="file" accept=".xlsx,.xls" className="hidden" onChange={uploadBank} />
+            </label>
             {bank.length > 0 && (
-              <button onClick={() => setShowBank((v) => !v)} className="btn-secondary text-sm">
+              <button onClick={() => setShowBank((v) => !v)} className="btn-secondary text-xs px-3 py-1.5">
                 {showBank ? t('Скрыть вопросы') : t('Показать вопросы')}
               </button>
             )}
-            <label className="btn-primary text-sm cursor-pointer">
-              {bank.length > 0 ? t('Загрузить новый файл') : t('Загрузить файл')}
-              <input type="file" accept=".xlsx,.xls" className="hidden" onChange={uploadBank} />
-            </label>
           </div>
+          {bankMessage && (
+            <p className={'text-xs ' + (bankMessage.error ? 'text-danger-500' : 'text-success-600 dark:text-success-400')}>
+              {t(bankMessage.text, bankMessage.params)}
+            </p>
+          )}
+          {bank.length > 0 && bank.length < EXAM_QUESTION_COUNT && (
+            <p className="text-xs text-warning-600 dark:text-warning-500">
+              {t('Для выдачи нужно хотя бы {n} вопросов в банке.', { n: EXAM_QUESTION_COUNT })}
+            </p>
+          )}
+          {showBank && (
+            <div className="space-y-2 animate-fadein">
+              <p className="text-xs text-navy-400 dark:text-navy-500">
+                {t('Файл Excel: один вопрос в строке, в первом столбце. Новый файл полностью заменяет прежний список.')}
+              </p>
+              <ol className="list-decimal pl-6 text-sm space-y-0.5 max-h-72 overflow-y-auto">
+                {bank.map((q, idx) => (
+                  <li key={idx}>{q}</li>
+                ))}
+              </ol>
+            </div>
+          )}
         </div>
-        {bankMessage && (
-          <p className={'text-sm ' + (bankMessage.error ? 'text-danger-500' : 'text-success-600 dark:text-success-400')}>
-            {t(bankMessage.text, bankMessage.params)}
-          </p>
-        )}
-        {bank.length > 0 && bank.length < EXAM_QUESTION_COUNT && (
-          <p className="text-sm text-warning-600 dark:text-warning-500">
-            {t('Для выдачи нужно хотя бы {n} вопросов в банке.', { n: EXAM_QUESTION_COUNT })}
-          </p>
-        )}
-        {showBank && (
-          <ol className="list-decimal pl-6 text-sm space-y-0.5 max-h-80 overflow-y-auto">
-            {bank.map((q, idx) => (
-              <li key={idx}>{q}</li>
-            ))}
-          </ol>
-        )}
-      </div>
 
-      <div className="card space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold">{t('Правила экзамена')}</h2>
-          <button onClick={() => setShowRules((v) => !v)} className="btn-secondary text-sm">
+        <div className="card p-4 space-y-3 border-l-4 border-l-sky-500">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 shrink-0 rounded-xl grid place-items-center text-xl bg-sky-50 dark:bg-sky-500/15">📜</span>
+            <div className="flex-1 min-w-0">
+              <h2 className="font-semibold">{t('Правила экзамена')}</h2>
+              <p className="text-xs text-navy-500 dark:text-navy-400">
+                {t('При пересдаче неверные вопросы повторяются, верные заменяются новыми.')}
+              </p>
+            </div>
+          </div>
+          <button onClick={() => setShowRules((v) => !v)} className="btn-secondary text-xs px-3 py-1.5">
             {showRules ? t('Скрыть правила') : t('Показать правила')}
           </button>
+          {!showRules ? null : admin ? (
+            <textarea
+              className="field-input min-h-[160px] font-mono text-sm animate-fadein"
+              value={settings.examRules}
+              onChange={(e) => patchSettings({ examRules: e.target.value })}
+            />
+          ) : (
+            <div className="animate-fadein space-y-1">
+              <p className="text-sm whitespace-pre-wrap text-navy-700 dark:text-navy-200">{settings.examRules}</p>
+              <p className="text-xs text-navy-400 dark:text-navy-500">{t('Редактировать правила может только главный логин.')}</p>
+            </div>
+          )}
         </div>
-        {!showRules ? null : admin ? (
-          <textarea
-            className="field-input min-h-[160px] font-mono text-sm"
-            value={settings.examRules}
-            onChange={(e) => patchSettings({ examRules: e.target.value })}
-          />
-        ) : (
-          <>
-            <p className="text-sm whitespace-pre-wrap text-navy-700 dark:text-navy-200">{settings.examRules}</p>
-            <p className="text-xs text-navy-400 dark:text-navy-500">{t('Редактировать правила может только главный логин.')}</p>
-          </>
-        )}
       </div>
 
-      {myGroups.length === 0 ? (
+      {!group ? (
         <p className="text-navy-400 dark:text-navy-500">{t('Сначала создайте группу во вкладке «Настройки сбора».')}</p>
       ) : (
-        myGroups.map((group) => {
-          const groupInterns = allInterns.filter((i) => i.groupId === group.id)
-          const interns = groupInterns.filter((i) => !i.withdrawn)
-          const statuses = interns.map((i) => getInternExamStatus(i))
-          const passedCount = statuses.filter((s) => s.code === 'passed').length
-          const droppedCount = statuses.filter((s) => s.code === 'ended' || s.code === 'training').length
-          const allResolved = interns.length > 0 && statuses.every((s) => isInternResolved(s))
-          const groupSearch = searchByGroup[group.id] || ''
-          const visibleInterns = filterInternsBySearch(interns, groupSearch)
-
-          return (
-            <div key={group.id} className="card space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-semibold">{group.name}</h2>
+        <>
+          {/* Шапка группы — как в «Списке стажёров» */}
+          <div className="relative overflow-hidden rounded-2xl p-5 sm:p-6 text-white bg-gradient-to-br from-navy-800 via-violet-600 to-sky-500 shadow-lg">
+            <div className="absolute -right-10 -top-16 w-56 h-56 rounded-full bg-white/10" />
+            <div className="absolute right-28 -bottom-20 w-40 h-40 rounded-full bg-violet-300/20" />
+            <div className="relative space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-white/70">🎓 {t('Итоговый экзамен')}</div>
+                  <h2 className="text-lg sm:text-xl font-bold font-display">
+                    {group.name}
+                    {owner && <span className="text-sm font-normal text-white/75"> · {owner.name}</span>}
+                  </h2>
+                </div>
                 <div className="flex flex-wrap gap-2">
                   <button
                     onClick={() => downloadGroupReport(group, groupInterns, trainers)}
                     disabled={groupInterns.length === 0}
-                    className="btn-secondary text-sm"
+                    className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-white/15 hover:bg-white/25 border border-white/20 disabled:opacity-40"
                   >
-                    {t('Выгрузить отчёт')}
+                    ⬇ {t('Выгрузить отчёт')}
                   </button>
                   <button
                     onClick={() => setArchivingId(group.id)}
                     disabled={!allResolved}
                     title={allResolved ? '' : t('Доступно, когда по каждому стажёру принято итоговое решение')}
-                    className="btn-secondary text-sm"
+                    className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-white text-navy-800 hover:bg-white/90 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    {t('Отправить в архив')}
+                    📦 {t('Отправить в архив')}
                   </button>
                 </div>
               </div>
 
-              {archivingId === group.id && (
-                <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <span className="font-semibold">
-                    {t('Отправить группу в архив? Она пропадёт из активных, но данные сохранятся в разделе «Архив».')}
-                  </span>
-                  <button onClick={() => archiveGroup(group.id)} className="btn-primary text-sm">
-                    {t('Да, в архив')}
-                  </button>
-                  <button onClick={() => setArchivingId(null)} className="btn-secondary text-sm">
-                    {t('Отмена')}
-                  </button>
-                </div>
-              )}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <HeroTile icon="👥" accent="bg-sky-400/30" label={t('Всего стажёров:')} value={interns.length}
+                  note={withdrawnCount > 0 ? t('(+{n} отказались)', { n: withdrawnCount }) : null} />
+                <HeroTile icon="🏆" accent="bg-success-500/40" label={t('Сдали:')} value={bucketCounts.passed} />
+                <HeroTile icon="⏳" accent="bg-warning-500/40" label={t('В процессе:')} value={bucketCounts.todo + bucketCounts.retake} />
+                <HeroTile icon="🚫" accent="bg-danger-500/40" label={t('Не прошли программу:')} value={bucketCounts.out} />
+              </div>
 
-              <div className="flex flex-wrap gap-6 text-sm">
-                <div>
-                  {t('Всего стажёров:')} <span className="font-semibold">{interns.length}</span>
-                </div>
-                <div>
-                  {t('Сдали:')} <span className="font-semibold text-success-600 dark:text-success-400">{passedCount}</span>
-                </div>
-                <div>
-                  {t('Не прошли программу:')}{' '}
-                  <span className="font-semibold text-danger-500 dark:text-danger-400">{droppedCount}</span>
-                </div>
-                <div>
-                  {t('В процессе:')}{' '}
-                  <span className="font-semibold text-navy-700 dark:text-navy-200">
-                    {interns.length - passedCount - droppedCount}
-                  </span>
-                </div>
-                {groupInterns.length - interns.length > 0 && (
-                  <div>
-                    {t('Отказались:')}{' '}
-                    <span className="font-semibold text-navy-400 dark:text-navy-500">
-                      {groupInterns.length - interns.length}
-                    </span>
+              {interns.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="flex h-2.5 rounded-full overflow-hidden bg-white/15">
+                    {BUCKETS.filter((b) => b.key !== 'all').map((b) => (
+                      <div
+                        key={b.key}
+                        className={b.bar}
+                        style={{ width: `${(bucketCounts[b.key] / interns.length) * 100}%` }}
+                        title={`${t(b.label)}: ${bucketCounts[b.key]}`}
+                      />
+                    ))}
                   </div>
-                )}
-              </div>
-              {!allResolved && interns.length > 0 && (
-                <p className="text-xs text-warning-600 dark:text-warning-500">
-                  {t('В архив можно отправить, только когда по каждому стажёру принято итоговое решение (сдал, экзамен завершён или направлен на доп. обучение).')}
-                </p>
-              )}
-
-              {interns.length === 0 ? (
-                <p className="text-navy-400 dark:text-navy-500 text-sm">{t('В группе пока нет стажёров.')}</p>
-              ) : (
-                <>
-                  <input
-                    className="field-input max-w-xs"
-                    placeholder={t('Поиск по ФИО, email, телефону...')}
-                    value={groupSearch}
-                    onChange={(e) => setSearchByGroup((prev) => ({ ...prev, [group.id]: e.target.value }))}
-                  />
-                  {visibleInterns.length === 0 && (
-                    <p className="text-navy-400 dark:text-navy-500 text-sm">{t('Совпадений не найдено.')}</p>
-                  )}
-                  {visibleInterns.length > 0 && (
-                    <div className="rounded-xl border border-navy-100 dark:border-navy-700 overflow-hidden divide-y divide-navy-50 dark:divide-navy-800">
-                      <div className="hidden sm:grid grid-cols-[2rem_1fr_6.5rem_6.5rem_11rem_1rem] gap-3 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-navy-400 dark:text-navy-500 bg-navy-50 dark:bg-navy-800/60">
-                        <span>#</span>
-                        <span>{t('Стажёр')}</span>
-                        <span className="text-center">{t('Попытка 1')}</span>
-                        <span className="text-center">{t('Пересдача')}</span>
-                        <span>{t('Статус')}</span>
-                        <span />
-                      </div>
-                      {visibleInterns.map((i, n) => {
-                        const status = getInternExamStatus(i)
-                        const first = getExamAnswers(i)
-                        const retake = getRetakeAnswers(i)
-                        const noQuestions = !getExamQuestions(i).some((q) => q.trim())
-                        return (
-                          <button
-                            key={i.id}
-                            type="button"
-                            onClick={() => openIntern(i.id, visibleInterns.map((x) => x.id))}
-                            className="w-full text-left grid grid-cols-[2rem_1fr_auto] sm:grid-cols-[2rem_1fr_6.5rem_6.5rem_11rem_1rem] gap-3 items-center px-4 py-2.5 hover:bg-sky-50 dark:hover:bg-sky-500/10 transition-colors group"
-                          >
-                            <span className="text-sm text-navy-400">{n + 1}</span>
-                            <span className="min-w-0">
-                              <span className="block font-semibold truncate group-hover:text-sky-600 dark:group-hover:text-sky-400">
-                                {i.lastName} {i.firstName}
-                              </span>
-                              <span className="block text-xs text-navy-400 dark:text-navy-500 truncate">
-                                {[i.department, i.city].filter(Boolean).join(' · ')}
-                                {noQuestions && (
-                                  <span className="text-warning-600 dark:text-warning-500"> · {t('вопросы не выданы')}</span>
-                                )}
-                              </span>
-                            </span>
-                            <ScoreCell answers={first} />
-                            <ScoreCell answers={retake} />
-                            <span className="hidden sm:block">
-                              <span className={'inline-block px-2 py-1 rounded-full text-xs font-semibold ' + status.cls}>
-                                {t(status.label)}
-                              </span>
-                            </span>
-                            <span className="sm:hidden">
-                              <span className={'inline-block px-2 py-1 rounded-full text-[11px] font-semibold ' + status.cls}>
-                                {t(status.label)}
-                              </span>
-                            </span>
-                            <span className="hidden sm:block text-navy-300 group-hover:text-sky-500 text-lg leading-none">›</span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  )}
-                </>
+                  <div className="text-xs text-white/80">
+                    {allResolved
+                      ? '✨ ' + t('По всем стажёрам принято решение — группу можно отправить в архив.')
+                      : t('Решение принято по {n} из {total} стажёров.', {
+                          n: bucketCounts.passed + bucketCounts.out,
+                          total: interns.length,
+                        })}
+                  </div>
+                </div>
               )}
             </div>
-          )
-        })
+          </div>
+
+          {archivingId === group.id && (
+            <div className="card p-4 flex flex-wrap items-center gap-3 text-sm border-sky-200 dark:border-sky-500/30 animate-fadein">
+              <span className="font-semibold flex-1 min-w-[220px]">
+                📦 {t('Отправить группу в архив? Она пропадёт из активных, но данные сохранятся в разделе «Архив».')}
+              </span>
+              <button onClick={() => archiveGroup(group.id)} className="btn-primary text-sm">
+                {t('Да, в архив')}
+              </button>
+              <button onClick={() => setArchivingId(null)} className="btn-secondary text-sm">
+                {t('Отмена')}
+              </button>
+            </div>
+          )}
+
+          {interns.length === 0 ? (
+            <div className="card text-center text-navy-400 dark:text-navy-500">{t('В группе пока нет стажёров.')}</div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {BUCKETS.map((b) => {
+                    const active = filter === b.key
+                    return (
+                      <button
+                        key={b.key}
+                        onClick={() => setFilter(b.key)}
+                        className={
+                          'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold transition-all ' +
+                          (active ? b.on + ' shadow-sm' : 'bg-white text-navy-600 border border-navy-100 hover:border-navy-300 dark:bg-navy-900 dark:text-navy-300 dark:border-navy-700')
+                        }
+                      >
+                        <span>{b.icon}</span>
+                        {t(b.label)}
+                        <span className={'min-w-[20px] px-1.5 rounded-full text-[11px] ' + (active ? 'bg-white/25' : 'bg-navy-100 dark:bg-navy-800')}>
+                          {bucketCounts[b.key]}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="relative w-full sm:w-72">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-navy-400 pointer-events-none">🔍</span>
+                  <input
+                    className="field-input !pl-9"
+                    placeholder={t('Поиск по ФИО, email, телефону...')}
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <p className="text-sm text-navy-500 dark:text-navy-400">
+                {t('Нажмите на стажёра, чтобы выдать вопросы и отметить ответы.')}
+              </p>
+
+              {visibleInterns.length === 0 ? (
+                <div className="card text-center text-navy-400 dark:text-navy-500">{t('Совпадений не найдено.')}</div>
+              ) : (
+                <div className="space-y-2">
+                  {visibleInterns.map((i, n) => {
+                    const status = statuses.get(i.id)
+                    const bucket = BUCKETS.find((b) => b.key === statusBucket(status))
+                    const first = getExamAnswers(i)
+                    const retake = getRetakeAnswers(i)
+                    const noQuestions = !getExamQuestions(i).some((q) => q.trim())
+                    return (
+                      <button
+                        key={i.id}
+                        type="button"
+                        onClick={() => openIntern(i.id, visibleInterns.map((x) => x.id))}
+                        className={
+                          'w-full text-left flex flex-wrap sm:flex-nowrap items-center gap-3 px-4 py-3 rounded-2xl border border-l-4 bg-white dark:bg-navy-900 border-navy-100 dark:border-navy-800 hover:shadow-md hover:-translate-y-0.5 transition-all group ' +
+                          bucket.stripe
+                        }
+                      >
+                        <span className="w-6 text-xs font-semibold text-navy-300 dark:text-navy-600 text-right">{n + 1}</span>
+                        <Avatar name={`${i.firstName} ${i.lastName}`} size={36} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold truncate group-hover:text-sky-600 dark:group-hover:text-sky-400">
+                            {i.lastName} {i.firstName}
+                          </span>
+                          <span className="block text-xs text-navy-400 dark:text-navy-500 truncate">
+                            {[i.department, i.city].filter(Boolean).join(' · ') || '—'}
+                          </span>
+                        </span>
+                        {noQuestions && status.code === 'ungraded' && (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning-50 text-warning-600 dark:bg-warning-500/10 dark:text-warning-500 whitespace-nowrap">
+                            🎲 {t('вопросы не выданы')}
+                          </span>
+                        )}
+                        <ScoreCell label={t('Попытка 1')} answers={first} />
+                        <ScoreCell label={t('Пересдача')} answers={retake} />
+                        <span className="sm:w-52 shrink-0 sm:text-right">
+                          <span className={'inline-block px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ' + status.cls}>
+                            {t(status.label)}
+                          </span>
+                        </span>
+                        <span className="hidden sm:block text-navy-300 group-hover:text-sky-500 text-xl leading-none">›</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </>
       )}
 
       {openedIntern && (
@@ -613,18 +686,66 @@ export default function ExamTab() {
   )
 }
 
-function ScoreCell({ answers }) {
-  if (!answers || !examStarted(answers)) {
-    return <span className="hidden sm:block text-center text-navy-300 dark:text-navy-600">—</span>
+// Статусы экзамена, сведённые в группы для фильтра и цветной полосы в шапке.
+const BUCKETS = [
+  { key: 'all', icon: '👥', label: msg('Все'), on: 'bg-navy-700 text-white dark:bg-sky-500 dark:text-navy-950', bar: '', stripe: '' },
+  { key: 'todo', icon: '📝', label: msg('Ждут экзамена'), on: 'bg-sky-500 text-white', bar: 'bg-sky-300', stripe: 'border-l-sky-400' },
+  { key: 'retake', icon: '🔁', label: msg('Пересдача'), on: 'bg-warning-500 text-white', bar: 'bg-warning-500', stripe: 'border-l-warning-500' },
+  { key: 'passed', icon: '🏆', label: msg('Сдали'), on: 'bg-success-500 text-white', bar: 'bg-success-500', stripe: 'border-l-success-500' },
+  { key: 'out', icon: '🚫', label: msg('Не прошли'), on: 'bg-danger-500 text-white', bar: 'bg-danger-500', stripe: 'border-l-danger-500' },
+]
+
+function statusBucket(status) {
+  switch (status.code) {
+    case 'passed':
+      return 'passed'
+    case 'ended':
+    case 'training':
+      return 'out'
+    case 'failed':
+    case 'retake_pending':
+    case 'retake_failed':
+      return 'retake'
+    default:
+      return 'todo'
   }
-  const pct = examPercent(answers)
-  const cls =
-    pct >= 90
-      ? 'text-success-600 dark:text-success-400'
-      : 'text-danger-500 dark:text-danger-400'
+}
+
+function HeroTile({ icon, label, value, accent, note }) {
   return (
-    <span className={'hidden sm:block text-center font-semibold ' + cls}>
-      {examCorrectCount(answers)}/{EXAM_QUESTION_COUNT}
+    <div className="rounded-xl bg-white/10 backdrop-blur-sm p-3 border border-white/10">
+      <div className="flex items-center gap-2 text-xs text-white/75">
+        <span className={'w-6 h-6 rounded-lg grid place-items-center text-sm ' + accent}>{icon}</span>
+        {label.replace(/:$/, '')}
+      </div>
+      <div className="mt-1.5 text-2xl font-bold font-display">
+        {value}
+        {note && <span className="text-xs font-normal text-white/70"> {note}</span>}
+      </div>
+    </div>
+  )
+}
+
+// Результат попытки: «8/10» и мини-полоска. Зелёный — сдано (от 90%), красный — нет.
+function ScoreCell({ label, answers }) {
+  const started = answers && examStarted(answers)
+  const pct = started ? examPercent(answers) : 0
+  const ok = pct >= 90
+  return (
+    <span className="w-20 shrink-0 hidden sm:block" title={label}>
+      <span className="block text-[10px] uppercase tracking-wide text-navy-400 dark:text-navy-500">{label}</span>
+      {started ? (
+        <>
+          <span className={'block text-sm font-bold ' + (ok ? 'text-success-600 dark:text-success-400' : 'text-danger-500 dark:text-danger-400')}>
+            {examCorrectCount(answers)}/{EXAM_QUESTION_COUNT}
+          </span>
+          <span className="block h-1 rounded-full bg-navy-100 dark:bg-navy-700 overflow-hidden">
+            <span className={'block h-full ' + (ok ? 'bg-success-500' : 'bg-danger-500')} style={{ width: `${pct}%` }} />
+          </span>
+        </>
+      ) : (
+        <span className="block text-sm text-navy-300 dark:text-navy-600">—</span>
+      )}
     </span>
   )
 }

@@ -18,7 +18,6 @@ import WhatsAppTab from './pages/dashboard/WhatsAppTab.jsx'
 import IspringTab from './pages/dashboard/IspringTab.jsx'
 import ArchiveTab from './pages/dashboard/ArchiveTab.jsx'
 import KnowledgeBaseTab from './pages/dashboard/KnowledgeBaseTab.jsx'
-import JournalTab from './pages/dashboard/JournalTab.jsx'
 import BackupsTab from './pages/dashboard/BackupsTab.jsx'
 import ReportsTab from './pages/dashboard/ReportsTab.jsx'
 
@@ -57,7 +56,8 @@ export default function App() {
         <Route path="ispring" element={<IspringTab />} />
         <Route path="archive" element={<ArchiveTab />} />
         <Route path="knowledge" element={<KnowledgeBaseTab />} />
-        <Route path="journal" element={<JournalTab />} />
+        {/* Журнал действий перенесён в «Тренеры» — старая ссылка ведёт туда. */}
+        <Route path="journal" element={<Navigate to="../trainers" replace />} />
         <Route path="reports" element={<ReportsTab />} />
         <Route path="backups" element={<BackupsTab />} />
       </Route>
