@@ -6,6 +6,7 @@ import { BACKUP_KIND_LABELS, listBackups, loadBackup, saveBackup } from '../../l
 import { backupPayload, downloadBackupWorkbook, readBackupWorkbook } from '../../lib/backupFile'
 import { msg, ru, useI18n } from '../../i18n/I18nContext.jsx'
 import { makeDateFormatters } from '../../i18n/dates.js'
+import { EmptyNote, PageHero, Panel } from '../../components/ui/Page.jsx'
 
 // Формат «дд.мм.гггг, чч:мм» одинаков в обоих языках; он же попадает в подпись журнала.
 const { formatDateTime } = makeDateFormatters('ru')
@@ -150,65 +151,109 @@ export default function BackupsTab() {
       </div>
     )
 
-  return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-bold">{t('Резервные копии')}</h1>
-      <p className="text-sm text-navy-500 dark:text-navy-400">
-        {t('Каждый день, когда кто-то из тренеров заходит в кабинет, сайт сам сохраняет копию всех данных: группы, стажёры, посещаемость, экзамены, настройки и тренеры. Хранятся последние 30 ежедневных копий. Из любой копии можно скачать Excel или вернуть сайт в то состояние.')}
-      </p>
+  const latest = backups?.[0]
 
-      {error && <p className="text-sm text-danger-500">{t(error)}</p>}
+  return (
+    <div className="space-y-5">
+      <PageHero
+        icon="🛟"
+        gradient="navy"
+        title={t('Резервные копии')}
+        subtitle={t('Каждый день, когда кто-то из тренеров заходит в кабинет, сайт сам сохраняет копию всех данных: группы, стажёры, посещаемость, экзамены, настройки и тренеры. Хранятся последние 30 ежедневных копий. Из любой копии можно скачать Excel или вернуть сайт в то состояние.')}
+        tiles={[
+          { icon: '🗂', accent: 'bg-sky-400/30', label: t('Групп сейчас'), value: data.groups.length },
+          { icon: '👥', accent: 'bg-violet-400/40', label: t('Стажёров сейчас'), value: data.interns.length },
+          { icon: '💾', accent: 'bg-success-500/40', label: t('Сохранённые копии'), value: backups ? backups.length : '…' },
+          {
+            icon: '🕒',
+            accent: 'bg-warning-500/40',
+            label: t('Последняя копия'),
+            value: <span className="text-base">{latest ? formatDateTime(latest.createdAt) : '—'}</span>,
+          },
+        ]}
+      />
+
+      {error && (
+        <div className="rounded-xl border border-danger-500/30 bg-danger-50 dark:bg-danger-500/10 px-4 py-3 text-sm text-danger-600">
+          ⚠️ {t(error)}
+        </div>
+      )}
       {message && (
-        <p className="text-sm text-success-600 dark:text-success-400">
-          {t(message.text, message.params && { source: t(message.params.source.text, message.params.source.params) })}
-        </p>
+        <div className="rounded-xl border border-success-500/30 bg-success-50 dark:bg-success-500/10 px-4 py-3 text-sm text-success-600">
+          ✅ {t(message.text, message.params && { source: t(message.params.source.text, message.params.source.params) })}
+        </div>
       )}
 
-      <div className="card space-y-3">
-        <h2 className="font-semibold">{t('Сейчас')}</h2>
-        <p className="text-sm text-navy-500 dark:text-navy-400">
-          {t('Excel-файл содержит листы «Группы», «Стажёры», «Посещаемость и ДЗ», «Тренеры» и скрытый служебный лист, по которому сайт может восстановить всё один в один. Храните его у себя — это копия на случай, если что-то случится с самой базой.')}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <button disabled={busy} onClick={() => downloadBackupWorkbook(backupPayload(data))} className="btn-primary">
-            {t('⬇ Скачать всё в Excel')}
-          </button>
-          {hasFirebaseConfig && (
-            <button disabled={busy} onClick={saveNow} className="btn-secondary">
-              {t('💾 Сохранить копию сейчас')}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel
+          icon="⬇"
+          tone="bg-sky-500"
+          title={t('Сейчас')}
+          sub={t('Excel-файл содержит листы «Группы», «Стажёры», «Посещаемость и ДЗ», «Тренеры» и скрытый служебный лист, по которому сайт может восстановить всё один в один. Храните его у себя — это копия на случай, если что-то случится с самой базой.')}
+        >
+          <div className="flex flex-wrap gap-2">
+            <button disabled={busy} onClick={() => downloadBackupWorkbook(backupPayload(data))} className="btn-primary">
+              {t('⬇ Скачать всё в Excel')}
             </button>
-          )}
-        </div>
-      </div>
+            {hasFirebaseConfig && (
+              <button disabled={busy} onClick={saveNow} className="btn-secondary">
+                {t('💾 Сохранить копию сейчас')}
+              </button>
+            )}
+          </div>
+        </Panel>
 
-      <div className="card space-y-3">
-        <h2 className="font-semibold">{t('Восстановить из файла')}</h2>
-        <p className="text-sm text-navy-500 dark:text-navy-400">
-          {t('Выберите Excel-файл, скачанный кнопкой «Скачать всё в Excel» или из списка копий ниже.')}
-        </p>
-        <input type="file" accept=".xlsx" disabled={busy} onChange={askRestoreFile} className="text-sm" />
-        {restoreConfirm('file')}
+        <Panel
+          icon="↺"
+          tone="bg-warning-500"
+          title={t('Восстановить из файла')}
+          sub={t('Выберите Excel-файл, скачанный кнопкой «Скачать всё в Excel» или из списка копий ниже.')}
+        >
+          <label className="flex items-center gap-3 rounded-xl border-2 border-dashed border-warning-500/40 bg-warning-50/50 dark:bg-warning-500/5 px-4 py-3 cursor-pointer hover:bg-warning-50 transition-colors">
+            <span className="text-2xl" aria-hidden>
+              📂
+            </span>
+            <span className="text-sm font-semibold text-warning-600">{t('Выбрать файл .xlsx')}</span>
+            <input type="file" accept=".xlsx" disabled={busy} onChange={askRestoreFile} className="sr-only" />
+          </label>
+          {restoreConfirm('file')}
+        </Panel>
       </div>
 
       {hasFirebaseConfig && (
-        <div className="card !p-0 overflow-hidden">
-          <h2 className="font-semibold p-3 sm:p-4 pb-0 sm:pb-0">{t('Сохранённые копии')}</h2>
-          {!backups && !error && <p className="p-3 sm:p-4 text-navy-400 dark:text-navy-500">{t('Загрузка...')}</p>}
+        <Panel icon="🗃" tone="bg-violet-500" title={t('Сохранённые копии')}>
+          {!backups && !error && <p className="text-navy-400 dark:text-navy-500">{t('Загрузка...')}</p>}
           {backups?.length === 0 && (
-            <p className="p-3 sm:p-4 text-navy-400 dark:text-navy-500">
-              {t('Копий пока нет — первая появится сегодня автоматически.')}
-            </p>
+            <EmptyNote icon="💾">{t('Копий пока нет — первая появится сегодня автоматически.')}</EmptyNote>
           )}
-          <div className="divide-y divide-navy-50 dark:divide-navy-800">
-            {backups?.map((b) => (
-              <div key={b.id} className="p-3 sm:p-4 space-y-2">
+          <div className="space-y-2">
+            {backups?.map((b, idx) => (
+              <div
+                key={b.id}
+                className={
+                  'rounded-xl border border-l-4 border-navy-100 dark:border-navy-800 px-3 py-2.5 space-y-2 ' +
+                  (idx === 0 ? 'border-l-success-500 bg-success-50/40 dark:bg-success-500/5' : 'border-l-violet-300 dark:border-l-violet-500/50')
+                }
+              >
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="font-medium">{formatDateTime(b.createdAt)}</div>
-                    <div className="text-xs text-navy-400 dark:text-navy-500">
-                      {BACKUP_KIND_LABELS[b.kind] ? t(BACKUP_KIND_LABELS[b.kind]) : b.kind} ·{' '}
-                      {t('групп: {groups} · стажёров: {interns}', { groups: b.groups, interns: b.interns })}
-                      {b.by ? ` · ${b.by}` : ''}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-9 h-9 shrink-0 rounded-xl grid place-items-center bg-violet-50 dark:bg-violet-500/10 text-lg" aria-hidden>
+                      {b.kind === 'manual' ? '💾' : b.kind === 'pre-restore' ? '↺' : '🗓'}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm">
+                        {formatDateTime(b.createdAt)}
+                        {idx === 0 && (
+                          <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-success-500 text-white">
+                            {t('последняя')}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-navy-400 dark:text-navy-500">
+                        {BACKUP_KIND_LABELS[b.kind] ? t(BACKUP_KIND_LABELS[b.kind]) : b.kind} ·{' '}
+                        {t('групп: {groups} · стажёров: {interns}', { groups: b.groups, interns: b.interns })}
+                        {b.by ? ` · ${b.by}` : ''}
+                      </div>
                     </div>
                   </div>
                   <div className="flex gap-2">
@@ -216,11 +261,7 @@ export default function BackupsTab() {
                       ⬇ Excel
                     </button>
                     {restoring?.key !== b.id && (
-                      <button
-                        disabled={busy}
-                        onClick={() => askRestoreStored(b)}
-                        className="btn-secondary text-xs px-3 py-1.5"
-                      >
+                      <button disabled={busy} onClick={() => askRestoreStored(b)} className="btn-secondary text-xs px-3 py-1.5">
                         {t('↺ Восстановить')}
                       </button>
                     )}
@@ -230,7 +271,7 @@ export default function BackupsTab() {
               </div>
             ))}
           </div>
-        </div>
+        </Panel>
       )}
     </div>
   )

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store/StoreContext.jsx'
 import { renderTemplate, renderManagerTemplate, buildWhatsAppLink } from '../../lib/whatsapp'
 import { formatDate } from '../../lib/date'
@@ -6,6 +7,8 @@ import { isTrainerAdmin } from '../../lib/roles'
 import { filterInternsBySearch } from '../../lib/internSearch'
 import { useI18n } from '../../i18n/I18nContext.jsx'
 import { compareGroupsFresh } from '../../lib/groupOrder'
+import Avatar from '../../components/Avatar.jsx'
+import { EmptyNote, MiniBar, PageHero, Panel, Pill, SearchBox, SegTabs } from '../../components/ui/Page.jsx'
 
 // «Написать» только открывает WhatsApp — сайт не знает, ушло ли сообщение на самом деле.
 // Поэтому отметку «Отправлено» тренер ставит сам, отдельной кнопкой, после реальной отправки.
@@ -20,7 +23,7 @@ function SentBadge({ sentAt, onReset, onMark }) {
         <button
           onClick={onMark}
           title={t('Нажмите, когда сообщение действительно отправлено в WhatsApp')}
-          className="px-2 py-1 rounded-full text-xs font-semibold border border-success-500 text-success-600 hover:bg-success-50 dark:text-success-400 dark:hover:bg-success-500/10 whitespace-nowrap"
+          className="px-2 py-1 rounded-full text-xs font-semibold border border-success-500 text-success-600 hover:bg-success-50 dark:text-success-500 dark:hover:bg-success-500/10 whitespace-nowrap"
         >
           ✓ {t('Отправил(а)')}
         </button>
@@ -29,13 +32,42 @@ function SentBadge({ sentAt, onReset, onMark }) {
   }
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className="px-2 py-1 rounded-full text-xs font-semibold bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-400 whitespace-nowrap">
-        {t('Отправлено {date}', { date: formatDate(sentAt) })}
+      <span className="px-2 py-1 rounded-full text-xs font-semibold bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-500 whitespace-nowrap">
+        ✓ {t('Отправлено {date}', { date: formatDate(sentAt) })}
       </span>
       <button onClick={onReset} title={t('Отметить как неотправленное')} className="text-navy-400 hover:text-navy-600 dark:hover:text-navy-200 text-xs">
         ✕
       </button>
     </span>
+  )
+}
+
+// Строка-карточка получателя: слева цветная полоска (зелёная — отправлено).
+function RecipientRow({ title, lines, sentAt, onMark, onReset, href }) {
+  const { t } = useI18n()
+  return (
+    <div
+      className={
+        'flex flex-wrap items-center gap-3 rounded-xl border border-l-4 bg-white dark:bg-navy-900 px-3 py-2.5 ' +
+        (sentAt
+          ? 'border-navy-100 dark:border-navy-800 border-l-success-500'
+          : 'border-navy-100 dark:border-navy-800 border-l-navy-300 dark:border-l-navy-600')
+      }
+    >
+      <Avatar name={title} size={36} />
+      <div className="min-w-0 flex-1">
+        <div className="font-semibold text-sm truncate">{title}</div>
+        <div className="flex flex-wrap gap-x-3 text-xs text-navy-500 dark:text-navy-400">
+          {lines.filter(Boolean).map((l) => (
+            <span key={l}>{l}</span>
+          ))}
+        </div>
+      </div>
+      <SentBadge sentAt={sentAt} onMark={onMark} onReset={onReset} />
+      <a href={href} target="_blank" rel="noreferrer" className="btn-success text-xs px-3 py-1.5 whitespace-nowrap">
+        💬 {t('Написать')}
+      </a>
+    </div>
   )
 }
 
@@ -56,9 +88,13 @@ export default function WhatsAppTab() {
   const managerTemplate = settings.whatsappManagerTemplate ?? DEFAULT_MANAGER_TEMPLATE
 
   const [search, setSearch] = useState('')
-  const [pickedGroupId, setPickedGroupId] = useState(null)
+  // ?group=…&audience=managers — переход из «Что сделать сегодня».
+  const [params] = useSearchParams()
+  const [pickedGroupId, setPickedGroupId] = useState(() => params.get('group'))
   const isAdmin = isTrainerAdmin(currentTrainer)
   const [pickedTrainerId, setPickedTrainerId] = useState(null)
+  const [audience, setAudience] = useState(() => (params.get('audience') === 'managers' ? 'managers' : 'interns'))
+  const [showTemplate, setShowTemplate] = useState(false)
 
   // Тренер видит только свои активные группы. Главный тренер выбирает, чьи группы смотреть (по умолчанию — свои).
   const activeGroups = groups.filter((g) => !g.archived)
@@ -84,6 +120,9 @@ export default function WhatsAppTab() {
   const visibleInterns = filterInternsBySearch(interns, search)
   const visibleManagerInterns = filterInternsBySearch(managerInterns, search)
 
+  const sentInterns = interns.filter((i) => i.whatsappSentAt).length
+  const sentManagers = managerInterns.filter((i) => i.whatsappManagerSentAt).length
+
   function setTemplate(value) {
     update((prev) => ({ ...prev, settings: { ...prev.settings, whatsappTemplate: value } }))
   }
@@ -106,218 +145,200 @@ export default function WhatsAppTab() {
     }))
   }
 
-  const trainerPicker = isAdmin && (
-    <div className="space-y-1 max-w-xs">
-      <label className="field-label">{t('Тренер')}</label>
-      <select
-        className="field-input"
-        value={viewedTrainerId || ''}
-        onChange={(e) => {
-          setPickedTrainerId(e.target.value)
-          setPickedGroupId(null)
-        }}
-      >
-        {trainersWithGroups.map((tr) => (
-          <option key={tr.id} value={tr.id}>
-            {tr.name}
-            {tr.id === currentTrainer?.id ? ` (${t('я')})` : ''}
-          </option>
-        ))}
-      </select>
-    </div>
+  const viewedTrainer = trainers.find((tr) => tr.id === viewedTrainerId)
+
+  const hero = (
+    <PageHero
+      icon="💬"
+      gradient="green"
+      title={t('Рассылка WhatsApp')}
+      subtitle={t('Сообщения стажёрам и их руководителям. «Написать» открывает WhatsApp, а после отправки нажмите «✓ Отправил(а)».')}
+      tiles={
+        selectedGroup
+          ? [
+              { icon: '👥', accent: 'bg-sky-400/30', label: t('Стажёров в группе'), value: interns.length },
+              { icon: '✉️', accent: 'bg-success-500/40', label: t('Стажёрам отправлено'), value: `${sentInterns} / ${interns.length}` },
+              {
+                icon: '👔',
+                accent: 'bg-violet-400/40',
+                label: t('Руководителям отправлено'),
+                value: groupStarted ? `${sentManagers} / ${managerInterns.length}` : '—',
+              },
+              {
+                icon: '⏳',
+                accent: 'bg-warning-500/40',
+                label: t('Осталось отправить'),
+                value: interns.length - sentInterns + (groupStarted ? managerInterns.length - sentManagers : 0),
+              },
+            ]
+          : null
+      }
+    />
+  )
+
+  const pickers = (
+    <Panel>
+      {isAdmin && (
+        <div className="space-y-2">
+          <div className="text-xs font-semibold uppercase tracking-wide text-navy-400">{t('Тренер')}</div>
+          <div className="flex flex-wrap gap-2">
+            {trainersWithGroups.map((tr) => (
+              <Pill
+                key={tr.id}
+                active={tr.id === viewedTrainerId}
+                activeClass="bg-violet-500 text-white border-violet-500"
+                onClick={() => {
+                  setPickedTrainerId(tr.id)
+                  setPickedGroupId(null)
+                }}
+              >
+                <Avatar src={tr.photo} name={tr.name} position={tr.photoPosition} size={20} />
+                {tr.name}
+                {tr.id === currentTrainer?.id ? ` (${t('я')})` : ''}
+              </Pill>
+            ))}
+          </div>
+        </div>
+      )}
+      {myGroups.length > 0 && (
+        <div className="space-y-2">
+          <div className="text-xs font-semibold uppercase tracking-wide text-navy-400">{t('Группа')}</div>
+          <div className="flex flex-wrap gap-2">
+            {myGroups.map((g) => (
+              <Pill key={g.id} active={g.id === selectedGroup?.id} onClick={() => setPickedGroupId(g.id)}>
+                🗂 {g.name}
+                {g.isOpen && <span className="text-[10px] font-bold uppercase opacity-80">· {t('сбор')}</span>}
+              </Pill>
+            ))}
+          </div>
+        </div>
+      )}
+    </Panel>
   )
 
   if (myGroups.length === 0) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-xl font-bold">{t('Рассылка WhatsApp')}</h1>
-        {trainerPicker}
-        <p className="text-navy-400 dark:text-navy-500">
+      <div className="space-y-5">
+        {hero}
+        {isAdmin && pickers}
+        <EmptyNote icon="📭">
           {viewedTrainerId === currentTrainer?.id ? t('У вас нет активных групп.') : t('У этого тренера нет активных групп.')}
-        </p>
+        </EmptyNote>
       </div>
     )
   }
 
+  const isManagers = audience === 'managers'
+
   return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-bold">{t('Рассылка WhatsApp')}</h1>
+    <div className="space-y-5">
+      {hero}
+      {pickers}
 
-      {trainerPicker}
-
-      <div className="flex flex-wrap gap-2">
-        {myGroups.map((g) => (
-          <button
-            key={g.id}
-            onClick={() => setPickedGroupId(g.id)}
-            className={
-              g.id === selectedGroup?.id
-                ? 'px-3 py-1.5 rounded-full text-sm font-semibold bg-navy-700 text-white dark:bg-navy-200 dark:text-navy-900'
-                : 'px-3 py-1.5 rounded-full text-sm font-semibold bg-navy-100 text-navy-600 hover:bg-navy-200 dark:bg-navy-800 dark:text-navy-300 dark:hover:bg-navy-700'
-            }
-          >
-            {g.name}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegTabs
+          value={audience}
+          onChange={setAudience}
+          items={[
+            { key: 'interns', icon: '🎓', label: t('Стажёрам'), count: interns.length },
+            { key: 'managers', icon: '👔', label: t('Руководителям стажёров'), count: managerInterns.length },
+          ]}
+        />
+        <SearchBox value={search} onChange={setSearch} placeholder={t('Поиск по ФИО, email, телефону...')} />
       </div>
 
-      {interns.length === 0 && (
-        <p className="text-navy-400 dark:text-navy-500">{t('В этой группе пока нет стажёров.')}</p>
+      <Panel
+        icon="✏️"
+        tone="bg-sky-500"
+        title={t('Шаблон сообщения')}
+        sub={isManagers ? t('Руководителям стажёров') : t('Стажёрам')}
+        right={
+          <button
+            type="button"
+            onClick={() => setShowTemplate((v) => !v)}
+            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-300"
+          >
+            {showTemplate ? t('Свернуть') + ' ▴' : t('Изменить') + ' ▾'}
+          </button>
+        }
+      >
+        {showTemplate ? (
+          <div className="space-y-2">
+            <textarea
+              className="field-input min-h-[120px]"
+              value={isManagers ? managerTemplate : template}
+              onChange={(e) => (isManagers ? setManagerTemplate(e.target.value) : setTemplate(e.target.value))}
+            />
+            <p className="text-xs text-navy-400 dark:text-navy-500">
+              {t('Доступные подстановки:')}{' '}
+              {isManagers ? (
+                <>
+                  <code>{'{managerName}'}</code>, <code>{'{name}'}</code>, <code>{'{group}'}</code>, <code>{'{startDate}'}</code>,{' '}
+                  <code>{'{trainerName}'}</code>, <code>{'{trainerPhone}'}</code>, <code>{'{trainerEmail}'}</code>
+                </>
+              ) : (
+                <>
+                  <code>{'{name}'}</code>, <code>{'{group}'}</code>, <code>{'{title}'}</code>
+                </>
+              )}
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-navy-500 dark:text-navy-400 line-clamp-2 italic">«{isManagers ? managerTemplate : template}»</p>
+        )}
+      </Panel>
+
+      {!isManagers && (
+        <div className="space-y-2">
+          {interns.length > 0 && <MiniBar value={sentInterns} total={interns.length} />}
+          {interns.length === 0 ? (
+            <EmptyNote icon="🧑‍🎓">{t('В этой группе пока нет стажёров.')}</EmptyNote>
+          ) : visibleInterns.length === 0 ? (
+            <EmptyNote icon="🔍">{t('Совпадений не найдено')}</EmptyNote>
+          ) : (
+            visibleInterns.map((i) => (
+              <RecipientRow
+                key={i.id}
+                title={`${i.lastName} ${i.firstName}`}
+                lines={[i.phone && '📞 ' + i.phone, selectedGroup?.name && '🗂 ' + selectedGroup.name]}
+                sentAt={i.whatsappSentAt}
+                onMark={() => markSent(i.id, 'whatsappSentAt')}
+                onReset={() => resetSent(i.id, 'whatsappSentAt')}
+                href={buildWhatsAppLink(i.phone, renderTemplate(template, i, selectedGroup?.name ?? '—'))}
+              />
+            ))
+          )}
+        </div>
       )}
 
-      <input
-        className="field-input max-w-xs"
-        placeholder={t('Поиск по ФИО, email, телефону...')}
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
-
-      <section className="space-y-4">
-        <h2 className="font-semibold">{t('Стажёрам')}</h2>
-        <div className="card space-y-2">
-          <label className="field-label">{t('Шаблон сообщения')}</label>
-          <textarea
-            className="field-input min-h-[100px]"
-            value={template}
-            onChange={(e) => setTemplate(e.target.value)}
-          />
-          <p className="text-xs text-navy-400 dark:text-navy-500">
-            {t('Доступные подстановки:')} <code>{'{name}'}</code>, <code>{'{group}'}</code>, <code>{'{title}'}</code>
-          </p>
+      {isManagers && (
+        <div className="space-y-2">
+          {managerInterns.length > 0 && <MiniBar value={sentManagers} total={managerInterns.length} color="bg-violet-500" />}
+          {managerInterns.length === 0 ? (
+            <EmptyNote icon="⏳">
+              {t('Сбор в эту группу ещё не закрыт — рассылка руководителям станет доступна, когда группа закроется и начнётся обучение.')}
+            </EmptyNote>
+          ) : visibleManagerInterns.length === 0 ? (
+            <EmptyNote icon="🔍">{t('Совпадений не найдено')}</EmptyNote>
+          ) : (
+            visibleManagerInterns.map((i) => {
+              const trainer = trainers.find((tr) => tr.id === selectedGroup?.ownerId) || viewedTrainer || currentTrainer
+              const text = renderManagerTemplate(managerTemplate, i, selectedGroup?.name, selectedGroup?.endDate, trainer)
+              return (
+                <RecipientRow
+                  key={i.id}
+                  title={i.managerName || '—'}
+                  lines={[`🎓 ${t('Стажёр')}: ${i.lastName} ${i.firstName}`, i.managerContact && '📞 ' + i.managerContact]}
+                  sentAt={i.whatsappManagerSentAt}
+                  onMark={() => markSent(i.id, 'whatsappManagerSentAt')}
+                  onReset={() => resetSent(i.id, 'whatsappManagerSentAt')}
+                  href={buildWhatsAppLink(i.managerContact, text)}
+                />
+              )
+            })
+          )}
         </div>
-
-        <div className="card overflow-x-auto">
-          <table className="w-full text-sm min-w-[600px]">
-            <thead>
-              <tr className="text-left text-navy-500 dark:text-navy-400 border-b border-navy-100 dark:border-navy-700">
-                <th className="py-2 pr-3">{t('ФИО')}</th>
-                <th className="py-2 pr-3">{t('Группа')}</th>
-                <th className="py-2 pr-3">{t('Телефон')}</th>
-                <th className="py-2 pr-3">{t('Статус')}</th>
-                <th className="py-2 pr-3" />
-              </tr>
-            </thead>
-            <tbody>
-              {visibleInterns.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="py-4 text-center text-navy-400 dark:text-navy-500">
-                    {t('Совпадений не найдено')}
-                  </td>
-                </tr>
-              )}
-              {visibleInterns.map((i) => {
-                const groupName = groups.find((g) => g.id === i.groupId)?.name ?? '—'
-                const text = renderTemplate(template, i, groupName)
-                return (
-                  <tr key={i.id} className="border-b border-navy-50 dark:border-navy-800 last:border-0">
-                    <td className="py-2 pr-3 whitespace-nowrap">
-                      {i.lastName} {i.firstName}
-                    </td>
-                    <td className="py-2 pr-3">{groupName}</td>
-                    <td className="py-2 pr-3 whitespace-nowrap">{i.phone}</td>
-                    <td className="py-2 pr-3">
-                      <SentBadge
-                        sentAt={i.whatsappSentAt}
-                        onReset={() => resetSent(i.id, 'whatsappSentAt')}
-                        onMark={() => markSent(i.id, 'whatsappSentAt')}
-                      />
-                    </td>
-                    <td className="py-2 pr-3">
-                      <a
-                        href={buildWhatsAppLink(i.phone, text)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn-success text-xs px-3 py-1.5"
-                      >
-                        {t('Написать')}
-                      </a>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="font-semibold">{t('Руководителям стажёров')}</h2>
-        <div className="card space-y-2">
-          <label className="field-label">{t('Шаблон сообщения')}</label>
-          <textarea
-            className="field-input min-h-[120px]"
-            value={managerTemplate}
-            onChange={(e) => setManagerTemplate(e.target.value)}
-          />
-          <p className="text-xs text-navy-400 dark:text-navy-500">
-            {t('Доступные подстановки:')} <code>{'{managerName}'}</code>, <code>{'{name}'}</code>, <code>{'{group}'}</code>,{' '}
-            <code>{'{startDate}'}</code>, <code>{'{trainerName}'}</code>, <code>{'{trainerPhone}'}</code>,{' '}
-            <code>{'{trainerEmail}'}</code>
-          </p>
-        </div>
-
-        {managerInterns.length === 0 ? (
-          <p className="text-navy-400 dark:text-navy-500 text-sm">
-            {t('Сбор в эту группу ещё не закрыт — рассылка руководителям станет доступна, когда группа закроется и начнётся обучение.')}
-          </p>
-        ) : (
-          <div className="card overflow-x-auto">
-            <table className="w-full text-sm min-w-[700px]">
-              <thead>
-                <tr className="text-left text-navy-500 dark:text-navy-400 border-b border-navy-100 dark:border-navy-700">
-                  <th className="py-2 pr-3">{t('Руководитель')}</th>
-                  <th className="py-2 pr-3">{t('Стажёр')}</th>
-                  <th className="py-2 pr-3">{t('Группа')}</th>
-                  <th className="py-2 pr-3">{t('Контакты')}</th>
-                  <th className="py-2 pr-3">{t('Статус')}</th>
-                  <th className="py-2 pr-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {visibleManagerInterns.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="py-4 text-center text-navy-400 dark:text-navy-500">
-                      {t('Совпадений не найдено')}
-                    </td>
-                  </tr>
-                )}
-                {visibleManagerInterns.map((i) => {
-                  const group = groups.find((g) => g.id === i.groupId)
-                  const trainer = trainers.find((t) => t.id === group?.ownerId) || currentTrainer
-                  const text = renderManagerTemplate(managerTemplate, i, group?.name, group?.endDate, trainer)
-                  return (
-                    <tr key={i.id} className="border-b border-navy-50 dark:border-navy-800 last:border-0">
-                      <td className="py-2 pr-3 whitespace-nowrap">{i.managerName}</td>
-                      <td className="py-2 pr-3 whitespace-nowrap">
-                        {i.lastName} {i.firstName}
-                      </td>
-                      <td className="py-2 pr-3">{group?.name ?? '—'}</td>
-                      <td className="py-2 pr-3 whitespace-nowrap">{i.managerContact}</td>
-                      <td className="py-2 pr-3">
-                        <SentBadge
-                          sentAt={i.whatsappManagerSentAt}
-                          onReset={() => resetSent(i.id, 'whatsappManagerSentAt')}
-                          onMark={() => markSent(i.id, 'whatsappManagerSentAt')}
-                        />
-                      </td>
-                      <td className="py-2 pr-3">
-                        <a
-                          href={buildWhatsAppLink(i.managerContact, text)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn-success text-xs px-3 py-1.5"
-                        >
-                          {t('Написать')}
-                        </a>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      )}
     </div>
   )
 }

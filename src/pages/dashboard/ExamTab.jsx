@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store/StoreContext.jsx'
 import { activeVisibleGroups, isTrainerAdmin } from '../../lib/roles'
 import {
@@ -42,7 +42,8 @@ export default function ExamTab() {
   const [endComment, setEndComment] = useState('')
   const [trainingId, setTrainingId] = useState(null)
   const [trainingComment, setTrainingComment] = useState('')
-  const [pickedGroupId, setPickedGroupId] = useState(null)
+  const [params] = useSearchParams()
+  const [pickedGroupId, setPickedGroupId] = useState(() => params.get('group'))
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [archivingId, setArchivingId] = useState(null)

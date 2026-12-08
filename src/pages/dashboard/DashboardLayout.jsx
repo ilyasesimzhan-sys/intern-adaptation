@@ -9,18 +9,35 @@ import ThemeToggle from '../../components/ThemeToggle.jsx'
 import logo from '../../assets/logo.jpeg'
 import { msg, useI18n } from '../../i18n/I18nContext.jsx'
 
-const TABS = [
-  { to: 'overview', label: msg('Обзор') },
-  { to: 'settings', label: msg('Настройки сбора') },
-  { to: 'interns', label: msg('Список стажёров') },
-  { to: 'whatsapp', label: msg('Рассылка WhatsApp') },
-  { to: 'exam', label: msg('Итоговый экзамен') },
-  { to: 'rules', label: msg('Правила адаптационной программы') },
-  { to: 'trainers', label: msg('Тренеры'), adminOnly: true },
-  { to: 'archive', label: msg('Архив') },
-  { to: 'ispring', label: msg('Логины iSpring') },
-  { to: 'knowledge', label: msg('База знаний') },
-  { to: 'backups', label: msg('Резервные копии'), adminOnly: true },
+// Меню разбито на группы по смыслу; у каждого пункта — значок и свой цвет.
+const MENU = [
+  {
+    title: msg('Моя работа'),
+    items: [
+      { to: 'overview', icon: '🏠', label: msg('Обзор'), tone: 'bg-sky-500' },
+      { to: 'interns', icon: '🎓', label: msg('Список стажёров'), tone: 'bg-violet-500' },
+      { to: 'whatsapp', icon: '💬', label: msg('Рассылка WhatsApp'), tone: 'bg-emerald-500' },
+      { to: 'exam', icon: '📝', label: msg('Итоговый экзамен'), tone: 'bg-rose-500' },
+    ],
+  },
+  {
+    title: msg('Сбор и обучение'),
+    items: [
+      { to: 'settings', icon: '🗂', label: msg('Настройки сбора'), tone: 'bg-sky-600' },
+      { to: 'ispring', icon: '🔐', label: msg('Логины iSpring'), tone: 'bg-teal-500' },
+      { to: 'rules', icon: '📜', label: msg('Правила программы'), tone: 'bg-amber-500' },
+      { to: 'knowledge', icon: '📚', label: msg('База знаний'), tone: 'bg-violet-600' },
+      { to: 'archive', icon: '🗄', label: msg('Архив'), tone: 'bg-navy-500' },
+    ],
+  },
+  {
+    title: msg('Управление'),
+    adminOnly: true,
+    items: [
+      { to: 'trainers', icon: '👥', label: msg('Тренеры и отчёты'), tone: 'bg-violet-500' },
+      { to: 'backups', icon: '🛟', label: msg('Резервные копии'), tone: 'bg-rose-500' },
+    ],
+  },
 ]
 
 export default function DashboardLayout() {
@@ -33,7 +50,7 @@ export default function DashboardLayout() {
   useEffect(() => {
     ensureDailyBackup(data, currentTrainer)
   }, [data, currentTrainer])
-  const visibleTabs = TABS.filter((tab) => !tab.adminOnly || admin)
+  const visibleMenu = MENU.filter((section) => !section.adminOnly || admin)
 
   function handleLogout() {
     logout()
@@ -67,18 +84,41 @@ export default function DashboardLayout() {
             <div className="text-sm text-navy-300">{currentTrainer?.name}</div>
           </NavLink>
         </div>
-        <nav className="p-2 flex lg:flex-col gap-1 overflow-x-auto">
-          {visibleTabs.map((tab) => (
-            <NavLink
-              key={tab.to}
-              to={tab.to}
-              className={({ isActive }) =>
-                'px-3 py-2 rounded-lg text-sm whitespace-nowrap ' +
-                (isActive ? 'bg-navy-700 font-semibold' : 'hover:bg-navy-700/60 text-navy-200')
-              }
-            >
-              {t(tab.label)}
-            </NavLink>
+        {/* На телефоне меню — горизонтальная лента, на компьютере — группы с заголовками. */}
+        <nav className="p-2 lg:p-3 flex lg:flex-col gap-1 lg:gap-4 overflow-x-auto">
+          {visibleMenu.map((section) => (
+            <div key={section.title} className="contents lg:block lg:space-y-1">
+              <div className="hidden lg:block px-2 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-navy-400">
+                {t(section.title)}
+              </div>
+              {section.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    'group flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 rounded-xl text-sm whitespace-nowrap transition-colors ' +
+                    (isActive
+                      ? 'bg-white/10 text-white font-semibold ring-1 ring-white/10 shadow-sm'
+                      : 'text-navy-200 hover:bg-white/5 hover:text-white')
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span
+                        className={
+                          'w-7 h-7 shrink-0 rounded-lg grid place-items-center text-[15px] transition-all ' +
+                          (isActive ? item.tone + ' shadow-md scale-105' : 'bg-navy-700/70 group-hover:bg-navy-600')
+                        }
+                        aria-hidden
+                      >
+                        {item.icon}
+                      </span>
+                      <span className="truncate">{t(item.label)}</span>
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="p-4 mt-auto border-t border-navy-700 hidden lg:block space-y-3">

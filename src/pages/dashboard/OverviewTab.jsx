@@ -9,6 +9,9 @@ import { formatDate } from '../../lib/date'
 import { REGIONS, DEPARTMENTS, GROUP_CAPACITY } from '../../lib/constants'
 import Avatar from '../../components/Avatar.jsx'
 import EmptyState from '../../components/EmptyState.jsx'
+import { SegTabs } from '../../components/ui/Page.jsx'
+import TodayTasks from '../../components/TodayTasks.jsx'
+import { computeTodayTasks } from '../../lib/todayTasks'
 import { msg, useI18n } from '../../i18n/I18nContext.jsx'
 
 // Итог экзамена — статусные цвета (зелёный/красный/синий/жёлтый) всегда идут вместе с подписью.
@@ -479,6 +482,15 @@ export default function OverviewTab() {
   )
   const s = useMemo(() => buildStats(scopeGroups, interns, trainers), [scopeGroups, interns, trainers])
   const reminders = useMemo(() => computeReminders(scopeGroups.filter((g) => !g.archived)), [scopeGroups])
+  // «Что сделать сегодня» — всегда по своим активным группам тренера.
+  const myActiveGroups = useMemo(
+    () => groups.filter((g) => !g.archived && g.ownerId === currentTrainer?.id),
+    [groups, currentTrainer],
+  )
+  const todayTasks = useMemo(
+    () => computeTodayTasks(myActiveGroups, interns, { admin }),
+    [myActiveGroups, interns, admin],
+  )
   const trainerName = (id) => trainers.find((t) => t.id === id)?.name || ''
 
   const today = new Date()
@@ -524,26 +536,17 @@ export default function OverviewTab() {
         </div>
       </div>
 
+      {myActiveGroups.length > 0 && <TodayTasks tasks={todayTasks} />}
+
       {admin && (
-        <div className="inline-flex rounded-xl bg-white dark:bg-navy-900 border border-navy-100 dark:border-navy-800 p-1 text-sm">
-          {[
-            { v: 'mine', l: t('Мои группы') },
-            { v: 'all', l: t('Все тренеры') },
-          ].map((o) => (
-            <button
-              key={o.v}
-              onClick={() => setScope(o.v)}
-              className={
-                'px-4 py-1.5 rounded-lg font-medium transition-colors ' +
-                (scope === o.v
-                  ? 'bg-navy-700 text-white dark:bg-sky-500 dark:text-navy-950'
-                  : 'text-navy-500 hover:text-navy-800 dark:text-navy-400 dark:hover:text-navy-100')
-              }
-            >
-              {o.l}
-            </button>
-          ))}
-        </div>
+        <SegTabs
+          value={scope}
+          onChange={setScope}
+          items={[
+            { key: 'mine', icon: '👤', label: t('Мои группы') },
+            { key: 'all', icon: '👥', label: t('Все тренеры') },
+          ]}
+        />
       )}
 
       {s.totalGroups === 0 ? (
@@ -564,9 +567,10 @@ export default function OverviewTab() {
             <Kpi icon="📚" value={s.lessonsDone} label={t('Занятий проведено')} hint={s.homework === null ? t('за всё время') : t('ДЗ выполнено {n}%', { n: s.homework })} accent="bg-danger-500" />
           </div>
 
-          {reminders.length > 0 && (
+          {/* Свои напоминания уже в «Что сделать сегодня»; здесь — по всем тренерам для главного логина. */}
+          {admin && scope === 'all' && reminders.length > 0 && (
             <div className="card !p-5 space-y-2 border-warning-500/40 bg-warning-50/60 dark:bg-warning-500/5">
-              <h2 className="font-semibold text-warning-600 dark:text-warning-500">{t('Напоминания')}</h2>
+              <h2 className="font-semibold text-warning-600 dark:text-warning-500">{t('Напоминания по всем тренерам')}</h2>
               <ul className="space-y-1.5 text-sm">
                 {reminders.map((r) => (
                   <li key={r.id} className="flex items-start gap-2">

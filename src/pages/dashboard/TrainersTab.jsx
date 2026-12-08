@@ -9,6 +9,7 @@ import AvatarEditor from '../../components/AvatarEditor.jsx'
 import Avatar from '../../components/Avatar.jsx'
 import TrainerJournal from '../../components/TrainerJournal.jsx'
 import ReportsPanel from '../../components/ReportsPanel.jsx'
+import { PageHero, SegTabs } from '../../components/ui/Page.jsx'
 import { useI18n } from '../../i18n/I18nContext.jsx'
 
 export default function TrainersTab() {
@@ -64,46 +65,36 @@ export default function TrainersTab() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-bold">{tr('Тренеры')}</h1>
+      <PageHero
+        icon="👥"
+        gradient="violet"
+        title={tr('Тренеры')}
+        subtitle={tr('У каждого тренера — его данные и полная история действий: входы в кабинет, что, где и когда он изменял. Отменить или исправить действие тренера может только главный логин.')}
+        tiles={[
+          { icon: '👤', accent: 'bg-violet-400/40', label: tr('Тренеров'), value: data.trainers.length },
+          { icon: '🗂', accent: 'bg-sky-400/30', label: tr('Активных групп'), value: activeGroups.length },
+          {
+            icon: '🔑',
+            accent: 'bg-success-500/40',
+            label: tr('Заходили сегодня'),
+            value: data.trainers.filter((t) => lastSeen[t.id] && new Date(lastSeen[t.id]).toDateString() === new Date().toDateString()).length,
+          },
+        ]}
+      />
 
-      <div className="inline-flex p-1 rounded-2xl bg-navy-100/70 dark:bg-navy-800 gap-1">
-        {[
+      <SegTabs
+        value={view}
+        onChange={changeView}
+        items={[
           { key: 'trainers', icon: '👥', label: tr('Тренеры'), count: data.trainers.length },
           { key: 'reports', icon: '📊', label: tr('Отчёты') },
-        ].map((v) => (
-          <button
-            key={v.key}
-            onClick={() => changeView(v.key)}
-            className={
-              'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ' +
-              (view === v.key
-                ? 'bg-white text-navy-800 shadow-sm dark:bg-navy-950 dark:text-white'
-                : 'text-navy-500 hover:text-navy-700 dark:text-navy-400 dark:hover:text-navy-200')
-            }
-          >
-            <span>{v.icon}</span>
-            <span>{v.label}</span>
-            {v.count != null && (
-              <span
-                className={
-                  'min-w-[22px] px-1.5 py-0.5 rounded-full text-[11px] ' +
-                  (view === v.key ? 'bg-sky-500 text-white' : 'bg-navy-200/70 text-navy-600 dark:bg-navy-700 dark:text-navy-300')
-                }
-              >
-                {v.count}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+        ]}
+      />
 
       {view === 'reports' ? (
         <ReportsPanel />
       ) : (
       <>
-      <p className="text-sm text-navy-500 dark:text-navy-400">
-        {tr('У каждого тренера — его данные и полная история действий: входы в кабинет, что, где и когда он изменял. Отменить или исправить действие тренера может только главный логин.')}
-      </p>
 
       <div className="space-y-3">
         {data.trainers.map((t) => {

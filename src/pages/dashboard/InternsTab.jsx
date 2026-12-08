@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store/StoreContext.jsx'
 import { HOMEWORK_STATUSES, KZ_CITIES, DEPARTMENTS, REGIONS } from '../../lib/constants'
 import { uid } from '../../store/defaultData'
@@ -89,7 +90,12 @@ export default function InternsTab() {
     () => activeVisibleGroups(groups, currentTrainer).sort(compareGroupsFresh),
     [groups, currentTrainer],
   )
-  const [groupId, setGroupId] = useState(sortedGroups[0]?.id || '')
+  // ?group=… — переход сюда из «Что сделать сегодня» сразу открывает нужную группу.
+  const [params] = useSearchParams()
+  const [groupId, setGroupId] = useState(() => {
+    const wanted = params.get('group')
+    return sortedGroups.some((g) => g.id === wanted) ? wanted : sortedGroups[0]?.id || ''
+  })
   const [view, setView] = useState(null)
   const [expandedId, setExpandedId] = useState(null)
   const [search, setSearch] = useState('')
