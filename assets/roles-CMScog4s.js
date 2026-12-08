@@ -1,0 +1,1 @@
+function e(i){return i?i.isAdmin===!0||i.isAdmin===void 0&&i.login==="trainer1":!1}function n(i,f){return e(f)?i:i.filter(s=>s.ownerId===(f==null?void 0:f.id))}function t(i,f){return!i||!f?!1:e(f)||i.ownerId===f.id}function u(i,f){return n(i,f).filter(s=>!s.archived)}export{u as a,t as c,e as i,n as v};
