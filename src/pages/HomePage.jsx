@@ -10,6 +10,7 @@ import logo from '../assets/logo.jpeg'
 import ThemeToggle from '../components/ThemeToggle.jsx'
 import Avatar from '../components/Avatar.jsx'
 import EmptyState from '../components/EmptyState.jsx'
+import VideoGuide from '../components/VideoGuide.jsx'
 import { formatDate } from '../lib/date'
 import { msg, useI18n } from '../i18n/I18nContext.jsx'
 import { compareGroupsFresh } from '../lib/groupOrder'
@@ -96,87 +97,144 @@ export default function HomePage() {
     })
     .filter((r) => !query || r.visibleMembers.length > 0)
 
+  const learningCount = activeGroups.filter((g) => !g.isOpen).length
+  const activeIds = new Set(activeGroups.map((g) => g.id))
+  const internsCount = interns.filter((i) => activeIds.has(i.groupId) && !i.withdrawn).length
+  const heroStats = [
+    { value: openGroups.length, label: t('открыто для записи') },
+    { value: learningCount, label: t('групп учатся') },
+    { value: internsCount, label: t('стажёров в программе') },
+  ]
+
+  function scrollToVideo() {
+    document.getElementById('video')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    window.dispatchEvent(new Event('play-video-guide'))
+  }
+
   return (
     <div className="min-h-screen">
-      <header className="relative overflow-hidden bg-gradient-to-br from-navy-900 via-navy-700 to-sky-600 text-white">
+      <header className="relative overflow-hidden bg-gradient-to-br from-navy-950 via-navy-800 to-sky-700 text-white">
         <img
           src={logo}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none select-none absolute right-[-5%] top-1/2 -translate-y-1/2 h-[240%] w-auto max-w-none opacity-80 mix-blend-multiply saturate-150 contrast-125"
+          className="pointer-events-none select-none absolute right-[-5%] top-1/2 -translate-y-1/2 h-[200%] w-auto max-w-none opacity-40 mix-blend-multiply saturate-150 contrast-125"
         />
-        <div className="relative max-w-5xl mx-auto px-4 py-8">
+        <div className="pointer-events-none absolute -left-24 -top-24 w-96 h-96 rounded-full bg-violet-500/40 blur-3xl animate-drift" aria-hidden />
+        <div
+          className="pointer-events-none absolute right-1/4 -bottom-32 w-96 h-96 rounded-full bg-sky-400/30 blur-3xl animate-drift"
+          style={{ animationDelay: '-7s' }}
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute inset-0 opacity-30"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px)',
+            backgroundSize: '44px 44px',
+            maskImage: 'radial-gradient(ellipse at 30% 40%, #000 20%, transparent 70%)',
+            WebkitMaskImage: 'radial-gradient(ellipse at 30% 40%, #000 20%, transparent 70%)',
+          }}
+          aria-hidden
+        />
+        <div className="relative max-w-5xl mx-auto px-4 pt-16 pb-10 sm:pt-10 sm:pb-14">
           <div className="absolute right-4 top-4">
             <ThemeToggle className="!bg-white/10 !border-white/30 !text-white hover:!bg-white/20" />
           </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold pr-32">{t(settings.programName)}</h1>
-            <p className="text-navy-100 mt-2 max-w-2xl">
-              {t(
-                'Единое место сбора анкет, формирования учебных групп и сопровождения стажёров на протяжении всей программы адаптации.',
-              )}
-            </p>
-            <div className="flex flex-wrap items-center gap-4 mt-4">
-              <Link to="/submit" className="btn bg-white text-navy-800 hover:bg-sky-50">
-                {t('Заполнить анкету стажёра')}
-              </Link>
-              <Link to="/login" className="text-sm text-navy-100 underline hover:text-white">
-                {t('Вход для тренеров')}
-              </Link>
-            </div>
+          <Link
+            to="/submit"
+            className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/20 backdrop-blur px-3 py-1 text-xs font-semibold hover:bg-white/20 transition-colors"
+          >
+            <span className="relative flex w-2.5 h-2.5">
+              {collectionOpen && <span className="absolute inset-0 rounded-full bg-success-500 animate-ping" />}
+              <span className={'relative w-2.5 h-2.5 rounded-full ' + (collectionOpen ? 'bg-success-500' : 'bg-danger-500')} />
+            </span>
+            {collectionOpen ? t('Сбор анкет открыт') : t('Сбор анкет закрыт')}
+            {collectionOpen && <span className="text-white/70 font-normal">· {t('Открыто групп: {n}', { n: openGroups.length })}</span>}
+          </Link>
+          <h1 className="font-display font-extrabold text-[26px] sm:text-5xl leading-[1.1] tracking-tight mt-4 sm:pr-40 max-w-3xl [overflow-wrap:anywhere]">
+            {t(settings.programName)}
+          </h1>
+          <p className="text-navy-100 mt-3 max-w-2xl sm:text-lg">
+            {t(
+              'Единое место сбора анкет, формирования учебных групп и сопровождения стажёров на протяжении всей программы адаптации.',
+            )}
+          </p>
+          <div className="flex flex-wrap items-center gap-3 mt-6">
+            <Link
+              to="/submit"
+              className="btn bg-white text-navy-800 hover:bg-sky-50 shadow-lg shadow-navy-950/30 hover:-translate-y-0.5 transition-transform"
+            >
+              📝 {t('Заполнить анкету стажёра')}
+            </Link>
+            <button
+              type="button"
+              onClick={scrollToVideo}
+              className="btn bg-white/10 border border-white/25 text-white hover:bg-white/20 backdrop-blur"
+            >
+              ▶ {t('Смотреть видео-инструкцию')}
+            </button>
+            <Link to="/login" className="text-sm text-navy-100 underline underline-offset-4 hover:text-white">
+              {t('Вход для тренеров')}
+            </Link>
+          </div>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 mt-8 max-w-xl">
+            {heroStats.map((s) => (
+              <div key={s.label} className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur px-3 py-2.5 sm:px-4 sm:py-3">
+                <div className="font-display font-extrabold text-2xl sm:text-3xl leading-none">{s.value}</div>
+                <div className="text-[11px] sm:text-xs text-navy-100 mt-1 leading-tight [overflow-wrap:anywhere]">{s.label}</div>
+              </div>
+            ))}
           </div>
         </div>
+        <svg className="absolute bottom-[-1px] left-0 w-full h-6 sm:h-10 text-navy-100 dark:text-navy-950" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden>
+          <path fill="currentColor" d="M0 40c240 26 480 26 720 6s480-34 720-6v20H0z" />
+        </svg>
       </header>
 
       <main className="max-w-5xl mx-auto px-4 py-8 space-y-8">
         <section className="card">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-navy-400 dark:text-navy-500 mb-2">
+            {t('Путь стажёра')}
+          </h2>
           <StagePath current={stage} />
         </section>
 
-        <section className="card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span
-                className={
-                  'inline-block w-2.5 h-2.5 rounded-full ' + (collectionOpen ? 'bg-success-500' : 'bg-danger-500')
-                }
-              />
-              <span className="font-semibold">{collectionOpen ? t('Сбор анкет открыт') : t('Сбор анкет закрыт')}</span>
-            </div>
-            <p className="text-sm text-navy-500 dark:text-navy-400 mt-1">
-              {collectionOpen
-                ? t('Открыто групп: {n}', { n: openGroups.length })
-                : t('Сейчас нет открытых групп для приёма анкет.')}
-            </p>
-          </div>
-          <Link to="/submit" className="btn-primary">
-            {t('Заполнить анкету')}
-          </Link>
-        </section>
+        <VideoGuide />
 
         <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {INFO_CARDS.map((c) => {
+          {INFO_CARDS.map((c, idx) => {
             const content = (
               <>
-                <div className={'w-10 h-10 rounded-xl flex items-center justify-center text-lg mb-3 ' + c.color}>
+                <span className="absolute right-4 top-3 font-display font-extrabold text-4xl text-navy-100 dark:text-navy-800 select-none" aria-hidden>
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <div
+                  className={
+                    'relative w-11 h-11 rounded-2xl flex items-center justify-center text-xl mb-3 shadow-md transition-transform group-hover:-rotate-6 group-hover:scale-110 ' +
+                    c.color
+                  }
+                >
                   <span role="img" aria-hidden="true">
                     {c.emoji}
                   </span>
                 </div>
-                <h3 className="font-semibold mb-2">{t(c.title)}</h3>
-                <p className="text-sm text-navy-500 dark:text-navy-400">{t(c.text)}</p>
+                <h3 className="relative font-semibold mb-2">{t(c.title)}</h3>
+                <p className="relative text-sm text-navy-500 dark:text-navy-400">{t(c.text)}</p>
+                {c.to && (
+                  <span className="relative inline-block mt-3 text-sm font-semibold text-sky-600 dark:text-sky-400 group-hover:translate-x-1 transition-transform">
+                    {t('Открыть')} →
+                  </span>
+                )}
               </>
             )
+            const cls = 'group card relative overflow-hidden transition-all hover:-translate-y-1 hover:shadow-lg'
             return c.to ? (
-              <Link
-                key={c.title}
-                to={c.to}
-                className="card hover:bg-navy-50 dark:hover:bg-navy-800/60 transition-colors"
-              >
+              <Link key={c.title} to={c.to} className={cls}>
                 {content}
               </Link>
             ) : (
-              <div key={c.title} className="card">
+              <div key={c.title} className={cls}>
                 {content}
               </div>
             )
