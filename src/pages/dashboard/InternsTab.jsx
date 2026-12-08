@@ -14,6 +14,7 @@ import { filterInternsBySearch, internMatchesQuery } from '../../lib/internSearc
 import { NAME_FIELDS, properName, withProperNames } from '../../lib/nameCase'
 import Avatar from '../../components/Avatar.jsx'
 import EmptyState from '../../components/EmptyState.jsx'
+import { EmptyNote } from '../../components/ui/Page.jsx'
 import { msg, useI18n } from '../../i18n/I18nContext.jsx'
 import { compareGroupsFresh } from '../../lib/groupOrder'
 
@@ -504,7 +505,7 @@ export default function InternsTab() {
           )}
 
           {filtered.length === 0 ? (
-            <div className="card text-center text-navy-400 dark:text-navy-500">{t('Анкет не найдено')}</div>
+            <EmptyNote icon="📝">{t('Анкет не найдено')}</EmptyNote>
           ) : (
             <div className="space-y-2">
               {filtered.map((intern, idx) => {
@@ -1152,9 +1153,11 @@ function GroupProgress({ group, interns, totalCount, update }) {
           </div>
 
           {interns.length === 0 ? (
-            <p className="p-5 text-navy-400 dark:text-navy-500">
-              {totalCount > 0 ? t('Совпадений не найдено.') : t('В группе нет стажёров.')}
-            </p>
+            <div className="p-4">
+              <EmptyNote icon={totalCount > 0 ? '🔍' : '🧑‍🎓'}>
+                {totalCount > 0 ? t('Совпадений не найдено.') : t('В группе нет стажёров.')}
+              </EmptyNote>
+            </div>
           ) : (
             <div className="divide-y divide-navy-50 dark:divide-navy-800">
               {interns.map((i, idx) => {

@@ -12,6 +12,7 @@ import { GROUP_CAPACITY } from '../../lib/constants'
 import { isTrainerAdmin, activeVisibleGroups } from '../../lib/roles'
 import { msg, useI18n } from '../../i18n/I18nContext.jsx'
 import Avatar from '../../components/Avatar.jsx'
+import { EmptyNote } from '../../components/ui/Page.jsx'
 
 const COLUMNS = [
   { key: 'lastName', label: msg('Фамилия') },
@@ -329,7 +330,7 @@ export default function SettingsTab() {
       {/* Группы */}
       <div className="space-y-4">
         {groupsInfo.length === 0 && (
-          <div className="card text-center text-navy-400 dark:text-navy-500">{tr('Групп пока нет.')}</div>
+          <EmptyNote icon="🗂️">{tr('Групп пока нет.')}</EmptyNote>
         )}
         {groupsInfo.map((g) => {
           const members = interns.filter((i) => i.groupId === g.id)

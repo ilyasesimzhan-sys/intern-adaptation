@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
+import PageLoader from '../../components/PageLoader.jsx'
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useStore } from '../../store/StoreContext.jsx'
 import { isTrainerAdmin } from '../../lib/roles'
@@ -150,7 +151,9 @@ export default function DashboardLayout() {
         </div>
         <main className="relative z-10 flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
           <div key={location.pathname} className="animate-fadein">
-            <Outlet />
+            <Suspense fallback={<PageLoader />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>

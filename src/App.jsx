@@ -1,24 +1,49 @@
+import { lazy as reactLazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
+import PageLoader from './components/PageLoader.jsx'
 import { useStore } from './store/StoreContext.jsx'
 import HomePage from './pages/HomePage.jsx'
-import SubmitPage from './pages/SubmitPage.jsx'
-import LoginPage from './pages/LoginPage.jsx'
-import ProgressPage from './pages/ProgressPage.jsx'
-import CertificatePage from './pages/CertificatePage.jsx'
-import RulesPage from './pages/RulesPage.jsx'
-import DashboardLayout from './pages/dashboard/DashboardLayout.jsx'
-import OverviewTab from './pages/dashboard/OverviewTab.jsx'
-import SettingsTab from './pages/dashboard/SettingsTab.jsx'
-import ProfileTab from './pages/dashboard/ProfileTab.jsx'
-import TrainersTab from './pages/dashboard/TrainersTab.jsx'
-import RulesTab from './pages/dashboard/RulesTab.jsx'
-import InternsTab from './pages/dashboard/InternsTab.jsx'
-import ExamTab from './pages/dashboard/ExamTab.jsx'
-import WhatsAppTab from './pages/dashboard/WhatsAppTab.jsx'
-import IspringTab from './pages/dashboard/IspringTab.jsx'
-import ArchiveTab from './pages/dashboard/ArchiveTab.jsx'
-import KnowledgeBaseTab from './pages/dashboard/KnowledgeBaseTab.jsx'
-import BackupsTab from './pages/dashboard/BackupsTab.jsx'
+
+// Главная грузится сразу, остальные страницы и разделы кабинета — только когда их открывают.
+// Так первый заход на сайт (особенно с мобильного интернета) заметно быстрее.
+// Если сайт обновили, пока вкладка была открыта, старых файлов разделов на сервере уже нет —
+// тогда один раз перезагружаем страницу, и браузер берёт новую версию.
+function lazy(load) {
+  return reactLazy(() =>
+    load().then(
+      (mod) => {
+        sessionStorage.removeItem('chunk-reload')
+        return mod
+      },
+      (err) => {
+        if (!sessionStorage.getItem('chunk-reload')) {
+          sessionStorage.setItem('chunk-reload', '1')
+          window.location.reload()
+          return new Promise(() => {})
+        }
+        throw err
+      },
+    ),
+  )
+}
+const SubmitPage = lazy(() => import('./pages/SubmitPage.jsx'))
+const LoginPage = lazy(() => import('./pages/LoginPage.jsx'))
+const ProgressPage = lazy(() => import('./pages/ProgressPage.jsx'))
+const CertificatePage = lazy(() => import('./pages/CertificatePage.jsx'))
+const RulesPage = lazy(() => import('./pages/RulesPage.jsx'))
+const DashboardLayout = lazy(() => import('./pages/dashboard/DashboardLayout.jsx'))
+const OverviewTab = lazy(() => import('./pages/dashboard/OverviewTab.jsx'))
+const SettingsTab = lazy(() => import('./pages/dashboard/SettingsTab.jsx'))
+const ProfileTab = lazy(() => import('./pages/dashboard/ProfileTab.jsx'))
+const TrainersTab = lazy(() => import('./pages/dashboard/TrainersTab.jsx'))
+const RulesTab = lazy(() => import('./pages/dashboard/RulesTab.jsx'))
+const InternsTab = lazy(() => import('./pages/dashboard/InternsTab.jsx'))
+const ExamTab = lazy(() => import('./pages/dashboard/ExamTab.jsx'))
+const WhatsAppTab = lazy(() => import('./pages/dashboard/WhatsAppTab.jsx'))
+const IspringTab = lazy(() => import('./pages/dashboard/IspringTab.jsx'))
+const ArchiveTab = lazy(() => import('./pages/dashboard/ArchiveTab.jsx'))
+const KnowledgeBaseTab = lazy(() => import('./pages/dashboard/KnowledgeBaseTab.jsx'))
+const BackupsTab = lazy(() => import('./pages/dashboard/BackupsTab.jsx'))
 
 function RequireAuth({ children }) {
   const { currentTrainer } = useStore()
@@ -28,6 +53,7 @@ function RequireAuth({ children }) {
 
 export default function App() {
   return (
+    <Suspense fallback={<PageLoader full />}>
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/submit" element={<SubmitPage />} />
@@ -62,5 +88,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   )
 }

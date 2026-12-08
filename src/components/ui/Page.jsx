@@ -1,3 +1,5 @@
+import EmptyArt from '../EmptyArt.jsx'
+
 // Общие детали оформления разделов кабинета — чтобы все страницы выглядели в одном стиле
 // (как «Список стажёров»): цветная шапка с плитками, карточки с цветным значком, переключатели, поиск.
 
@@ -158,11 +160,9 @@ export function SearchBox({ value, onChange, placeholder, className = 'max-w-xs'
 // Пустое состояние: пунктирная рамка с картинкой.
 export function EmptyNote({ icon = '🗂', children }) {
   return (
-    <div className="rounded-2xl border-2 border-dashed border-navy-200 dark:border-navy-700 bg-white/60 dark:bg-navy-900/60 p-8 text-center">
-      <div className="text-4xl mb-2" aria-hidden>
-        {icon}
-      </div>
-      <div className="text-sm text-navy-500 dark:text-navy-400 max-w-md mx-auto">{children}</div>
+    <div className="rounded-2xl border-2 border-dashed border-navy-200 dark:border-navy-700 bg-white/60 dark:bg-navy-900/60 p-6 text-center">
+      <EmptyArt icon={icon} size="sm" />
+      <div className="mt-2 text-sm text-navy-500 dark:text-navy-400 max-w-md mx-auto">{children}</div>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store/StoreContext.jsx'
 import { activeVisibleGroups, isTrainerAdmin } from '../../lib/roles'
@@ -27,6 +27,8 @@ import Avatar from '../../components/Avatar.jsx'
 import { readQuestionsFromFile } from '../../lib/questionBankFile'
 import { msg, useI18n } from '../../i18n/I18nContext.jsx'
 import { compareGroupsFresh } from '../../lib/groupOrder'
+import { fireConfetti } from '../../lib/confetti'
+import { EmptyNote } from '../../components/ui/Page.jsx'
 
 function nextAnswerState(value) {
   if (value === null || value === undefined) return true
@@ -218,6 +220,7 @@ export default function ExamTab() {
 
   function archiveGroup(groupId) {
     setArchivingId(null)
+    fireConfetti({ big: true })
     update((prev) => ({
       ...prev,
       groups: prev.groups.map((g) =>
@@ -241,8 +244,46 @@ export default function ExamTab() {
     (i) => filter === 'all' || statusBucket(statuses.get(i.id)) === filter,
   )
 
+  // Немного радости: конфетти, когда стажёр только что сдал экзамен и когда вся группа получила итог.
+  // Сравниваем с прошлым состоянием той же группы — при открытии раздела или смене группы ничего не взрывается.
+  const [cheer, setCheer] = useState(null)
+  const prevRef = useRef({ groupId: null, passed: new Set(), allResolved: false })
+  const passedKey = interns
+    .filter((i) => statuses.get(i.id)?.code === 'passed')
+    .map((i) => i.id)
+    .join(',')
+  useEffect(() => {
+    const prev = prevRef.current
+    const passedNow = new Set(passedKey ? passedKey.split(',') : [])
+    if (group && prev.groupId === group.id) {
+      const fresh = [...passedNow].filter((id) => !prev.passed.has(id))
+      if (allResolved && !prev.allResolved) {
+        fireConfetti({ big: true })
+        setCheer({ icon: '🎓', text: msg('Вся группа получила итог экзамена!') })
+      } else if (fresh.length > 0) {
+        const who = interns.find((i) => i.id === fresh[0])
+        fireConfetti()
+        setCheer({ icon: '🏆', text: msg('{name} сдал(а) экзамен!'), name: who ? `${who.lastName} ${who.firstName}` : '' })
+      }
+    }
+    prevRef.current = { groupId: group?.id || null, passed: passedNow, allResolved }
+  }, [group?.id, passedKey, allResolved]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!cheer) return
+    const timer = setTimeout(() => setCheer(null), 3500)
+    return () => clearTimeout(timer)
+  }, [cheer])
+
   return (
     <div className="space-y-5">
+      {cheer && (
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[10000] animate-pop" role="status">
+          <div className="flex items-center gap-3 rounded-2xl bg-white dark:bg-navy-800 shadow-2xl ring-1 ring-success-500/30 px-5 py-3">
+            <span className="text-2xl">{cheer.icon}</span>
+            <span className="font-semibold text-success-600 dark:text-success-500">{t(cheer.text, { name: cheer.name })}</span>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold">{t('Итоговый экзамен')}</h1>
         {myGroups.length > 0 && (
@@ -427,7 +468,7 @@ export default function ExamTab() {
           )}
 
           {interns.length === 0 ? (
-            <div className="card text-center text-navy-400 dark:text-navy-500">{t('В группе пока нет стажёров.')}</div>
+            <EmptyNote icon="🧑‍🎓">{t('В группе пока нет стажёров.')}</EmptyNote>
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -468,7 +509,7 @@ export default function ExamTab() {
               </p>
 
               {visibleInterns.length === 0 ? (
-                <div className="card text-center text-navy-400 dark:text-navy-500">{t('Совпадений не найдено.')}</div>
+                <EmptyNote icon="🔍">{t('Совпадений не найдено.')}</EmptyNote>
               ) : (
                 <div className="space-y-2">
                   {visibleInterns.map((i, n) => {
