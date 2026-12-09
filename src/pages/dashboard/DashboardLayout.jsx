@@ -133,7 +133,7 @@ export default function DashboardLayout() {
         </div>
       </aside>
 
-      <div className="relative flex-1 flex flex-col">
+      <div className="relative flex-1 min-w-0 flex flex-col">
         <img
           src={logo}
           alt=""
