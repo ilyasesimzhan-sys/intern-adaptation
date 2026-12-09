@@ -40,7 +40,7 @@ export default function VideoGuide() {
   return (
     <section id="video" className="scroll-mt-6 card !p-0 overflow-hidden">
       <div className="grid lg:grid-cols-5">
-        <div className="lg:col-span-3 relative bg-navy-950 aspect-video lg:aspect-auto lg:min-h-[340px]">
+        <div className="lg:col-span-3 relative bg-navy-950 aspect-video lg:aspect-auto lg:min-h-[340px] xl:min-h-[460px]">
           {playing ? (
             <video
               key={video.file}

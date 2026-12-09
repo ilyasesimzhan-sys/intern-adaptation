@@ -137,7 +137,7 @@ export default function HomePage() {
           }}
           aria-hidden
         />
-        <div className="relative max-w-5xl mx-auto px-4 pt-16 pb-10 sm:pt-10 sm:pb-14">
+        <div className="relative max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 pt-16 pb-10 sm:pt-10 sm:pb-14">
           <div className="absolute right-4 top-4">
             <ThemeToggle className="!bg-white/10 !border-white/30 !text-white hover:!bg-white/20" />
           </div>
@@ -152,10 +152,10 @@ export default function HomePage() {
             {collectionOpen ? t('Сбор анкет открыт') : t('Сбор анкет закрыт')}
             {collectionOpen && <span className="text-white/70 font-normal">· {t('Открыто групп: {n}', { n: openGroups.length })}</span>}
           </Link>
-          <h1 className="font-display font-extrabold text-[26px] sm:text-5xl leading-[1.1] tracking-tight mt-4 sm:pr-40 max-w-3xl [overflow-wrap:anywhere]">
+          <h1 className="font-display font-extrabold text-[26px] sm:text-5xl xl:text-6xl leading-[1.1] tracking-tight mt-4 sm:pr-40 max-w-3xl xl:max-w-5xl [overflow-wrap:anywhere]">
             {t(settings.programName)}
           </h1>
-          <p className="text-navy-100 mt-3 max-w-2xl sm:text-lg">
+          <p className="text-navy-100 mt-3 max-w-2xl sm:text-lg xl:text-xl xl:max-w-3xl">
             {t(
               'Единое место сбора анкет, формирования учебных групп и сопровождения стажёров на протяжении всей программы адаптации.',
             )}
@@ -192,7 +192,7 @@ export default function HomePage() {
         </svg>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-8 space-y-8">
+      <main className="max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-8">
         <section className="card">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-navy-400 dark:text-navy-500 mb-2">
             {t('Путь стажёра')}
@@ -347,7 +347,7 @@ export default function HomePage() {
                     {members.length === 0 ? (
                       <p className="text-sm text-navy-400 dark:text-navy-500">{t('Пока нет стажёров в этой группе.')}</p>
                     ) : (
-                      <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      <ul className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2">
                         {visibleMembers.map((i) => (
                           <li key={i.id}>
                             <Link
