@@ -35,7 +35,7 @@ export default function LoginPage() {
       <div className="absolute right-4 top-4">
         <ThemeToggle />
       </div>
-      <div className="relative card w-full max-w-sm !bg-white/45 dark:!bg-navy-900/70 backdrop-blur-sm">
+      <div className="relative card w-full max-w-sm sm:max-w-md sm:p-8 !bg-white/45 dark:!bg-navy-900/70 backdrop-blur-sm">
         <h1 className="text-xl font-bold mb-1">{t('Вход для тренеров')}</h1>
         <p className="text-navy-500 dark:text-navy-400 text-sm mb-6">{t('Введите ваш логин и пароль.')}</p>
         <form onSubmit={handleSubmit} className="space-y-4">

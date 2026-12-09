@@ -57,6 +57,13 @@ const STEPS = [
   { key: 'review', icon: '✅', title: msg('Проверка'), hint: msg('Проверьте данные и отправьте анкету'), fields: [] },
 ]
 
+// Подсказка справа от анкеты на большом экране: какие данные понадобятся на каждом шаге.
+const NEEDS = [
+  { title: msg('Стажёр'), text: msg('ФИО, электронная почта и телефон стажёра') },
+  { title: msg('Место работы'), text: msg('Регион, подразделение, должность и город') },
+  { title: msg('Руководитель'), text: msg('Ваши ФИО и номер телефона') },
+]
+
 function Shell({ children }) {
   return (
     <div className="relative overflow-x-hidden min-h-screen bg-gradient-to-b from-navy-50 to-white dark:from-navy-950 dark:to-navy-900">
@@ -64,7 +71,7 @@ function Shell({ children }) {
         <div className="absolute -right-10 -top-16 w-64 h-64 rounded-full bg-white/10" />
         <div className="absolute left-1/3 -bottom-24 w-48 h-48 rounded-full bg-white/10" />
       </div>
-      <div className="relative max-w-xl mx-auto px-4 py-6">{children}</div>
+      <div className="relative max-w-xl lg:max-w-7xl mx-auto px-4 sm:px-6 py-6 lg:py-8">{children}</div>
     </div>
   )
 }
@@ -82,7 +89,7 @@ function TopBar({ t }) {
 
 function ResultCard({ icon, iconClass, title, titleClass, children }) {
   return (
-    <div className="card text-center shadow-xl py-8">
+    <div className="card text-center shadow-xl py-8 max-w-xl mx-auto">
       <div className={'w-16 h-16 rounded-full grid place-items-center text-3xl mx-auto mb-4 animate-pop ' + iconClass}>{icon}</div>
       <h1 className={'text-2xl font-extrabold font-display mb-2 ' + (titleClass || '')}>{title}</h1>
       {children}
@@ -380,14 +387,15 @@ export default function SubmitPage() {
       <TopBar t={t} />
 
       <div className="text-white mb-5">
-        <h1 className="text-2xl sm:text-3xl font-extrabold font-display">{t('Анкета стажёра')}</h1>
-        <p className="text-white/80 text-sm mt-1">{t('Заполняет руководитель стажёра. Это займёт пару минут.')}</p>
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold font-display">{t('Анкета стажёра')}</h1>
+        <p className="text-white/80 text-sm lg:text-base mt-1">{t('Заполняет руководитель стажёра. Это займёт пару минут.')}</p>
       </div>
 
-      <div className="card shadow-xl !p-0 overflow-hidden">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6 lg:items-start">
+      <div className="card shadow-xl !p-0 overflow-hidden lg:[&_.field-input]:text-base lg:[&_.field-input]:py-3 lg:[&_.field-label]:text-[15px] lg:[&_.field-label]:mb-1.5">
         {/* Прогресс: шаги-кружки и полоска */}
-        <div className="px-5 pt-5 pb-4 border-b border-navy-100 dark:border-navy-800">
-          <div className="flex items-center justify-between text-xs font-medium text-navy-500 dark:text-navy-400 mb-2">
+        <div className="px-5 lg:px-8 pt-5 lg:pt-6 pb-4 border-b border-navy-100 dark:border-navy-800">
+          <div className="flex items-center justify-between text-xs lg:text-sm font-medium text-navy-500 dark:text-navy-400 mb-2">
             <span>{t('Шаг {n} из {total}', { n: step + 1, total: STEPS.length })}</span>
             <span>{percent}%</span>
           </div>
@@ -411,7 +419,7 @@ export default function SubmitPage() {
                   >
                     <span
                       className={
-                        'w-9 h-9 rounded-full grid place-items-center text-base transition-all ' +
+                        'w-9 h-9 lg:w-12 lg:h-12 rounded-full grid place-items-center text-base lg:text-xl transition-all ' +
                         (active
                           ? 'bg-gradient-to-br from-navy-700 to-sky-500 text-white shadow-md ring-4 ring-sky-100 dark:ring-sky-500/20 scale-110'
                           : done
@@ -423,7 +431,7 @@ export default function SubmitPage() {
                     </span>
                     <span
                       className={
-                        'text-[11px] leading-tight text-center break-words max-w-full ' + (active ? '' : 'hidden sm:block ') +
+                        'text-[11px] lg:text-sm leading-tight text-center break-words max-w-full ' + (active ? '' : 'hidden sm:block ') +
                         (active ? 'font-semibold text-navy-800 dark:text-white' : 'text-navy-400 dark:text-navy-500')
                       }
                     >
@@ -436,14 +444,14 @@ export default function SubmitPage() {
           </ol>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="p-5 space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="p-5 lg:p-8 space-y-5 lg:space-y-6">
           <div className="flex items-center gap-3">
-            <span className="w-11 h-11 shrink-0 rounded-2xl bg-sky-50 dark:bg-sky-500/10 grid place-items-center text-2xl">
+            <span className="w-11 h-11 lg:w-14 lg:h-14 shrink-0 rounded-2xl bg-sky-50 dark:bg-sky-500/10 grid place-items-center text-2xl lg:text-3xl">
               {current.icon}
             </span>
             <div>
-              <h2 className="text-lg font-bold font-display leading-tight">{t(current.title)}</h2>
-              <p className="text-sm text-navy-500 dark:text-navy-400">{t(current.hint)}</p>
+              <h2 className="text-lg lg:text-2xl font-bold font-display leading-tight">{t(current.title)}</h2>
+              <p className="text-sm lg:text-base text-navy-500 dark:text-navy-400">{t(current.hint)}</p>
             </div>
           </div>
 
@@ -462,7 +470,7 @@ export default function SubmitPage() {
                         clearError('groupId')
                       }}
                       className={
-                        'w-full text-left rounded-xl border-2 p-4 flex items-center gap-3 transition-all ' +
+                        'w-full text-left rounded-xl border-2 p-4 lg:p-5 flex items-center gap-3 transition-all ' +
                         (active
                           ? 'border-sky-500 bg-sky-50 dark:bg-sky-500/10 shadow-sm'
                           : 'border-navy-100 dark:border-navy-700 hover:border-sky-300 hover:bg-navy-50/60 dark:hover:bg-navy-800/50')
@@ -477,7 +485,7 @@ export default function SubmitPage() {
                         {active && <span className="text-xs">✓</span>}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block font-semibold">{g.name}</span>
+                        <span className="block font-semibold lg:text-lg">{g.name}</span>
                         <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-navy-500 dark:text-navy-400 mt-0.5">
                           <span className={left <= 3 ? 'text-warning-600 font-medium' : ''}>
                             🪑 {t('осталось мест: {n}', { n: left })}
@@ -504,7 +512,7 @@ export default function SubmitPage() {
             )}
 
             {current.key === 'work' && (
-              <>
+              <div className="grid lg:grid-cols-2 gap-4">
                 <div>
                   <label className="field-label">{t('Регион')}</label>
                   <select className="field-input" value={form.region} onChange={(e) => handleChange('region', e.target.value)}>
@@ -550,18 +558,18 @@ export default function SubmitPage() {
                 </div>
 
                 {form.city === 'Другой' && renderField({ key: 'cityOther', label: t('Укажите город или село') })}
-              </>
+              </div>
             )}
 
             {current.key === 'manager' && (
-              <>
+              <div className="grid lg:grid-cols-2 gap-4">
                 {renderField({ key: 'managerName', label: t('ФИО руководителя') })}
                 {renderPhoneField('managerContact', t('Контакты руководителя'))}
-              </>
+              </div>
             )}
 
             {current.key === 'review' && (
-              <div className="space-y-3">
+              <div className="grid lg:grid-cols-2 gap-3">
                 {reviewSections.map((sec) => (
                   <div key={sec.step} className="rounded-xl border border-navy-100 dark:border-navy-700 overflow-hidden">
                     <div className="flex items-center justify-between px-4 py-2 bg-navy-50 dark:bg-navy-800/60">
@@ -596,11 +604,46 @@ export default function SubmitPage() {
                 {t('← Назад')}
               </button>
             )}
-            <button type="submit" className={'btn-primary flex-1 ' + (isLast ? '!bg-success-600 hover:!bg-success-500' : '')}>
+            <button type="submit" className={'btn-primary flex-1 lg:py-3 lg:text-base ' + (isLast ? '!bg-success-600 hover:!bg-success-500' : '')}>
               {isLast ? t('Отправить анкету') + ' ✓' : t('Далее →')}
             </button>
           </div>
         </form>
+      </div>
+
+      <aside className="hidden lg:block space-y-4">
+        <div className="card shadow-xl">
+          <h3 className="font-display font-bold mb-3">🧾 {t('Что понадобится')}</h3>
+          <ul className="space-y-3 text-sm">
+            {NEEDS.map((n, idx) => (
+              <li key={n.title} className="flex gap-3">
+                <span
+                  className={
+                    'w-7 h-7 shrink-0 rounded-full grid place-items-center text-xs font-bold ' +
+                    (idx + 1 < step ? 'bg-success-500 text-white' : idx + 1 === step ? 'bg-sky-500 text-white' : 'bg-navy-100 dark:bg-navy-800 text-navy-500')
+                  }
+                >
+                  {idx + 1 < step ? '✓' : idx + 1}
+                </span>
+                <span>
+                  <span className="block font-semibold">{t(n.title)}</span>
+                  <span className="text-navy-500 dark:text-navy-400">{t(n.text)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <Link
+          to="/?video=1"
+          className="card shadow-xl flex items-center gap-3 hover:-translate-y-0.5 transition-transform"
+        >
+          <span className="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-violet-500 to-sky-500 text-white grid place-items-center text-lg">▶</span>
+          <span className="text-sm">
+            <span className="block font-semibold">{t('Не уверены, как заполнить?')}</span>
+            <span className="text-navy-500 dark:text-navy-400">{t('Посмотрите видео-инструкцию — меньше двух минут.')}</span>
+          </span>
+        </Link>
+      </aside>
       </div>
 
       <p className="text-center text-xs text-navy-400 dark:text-navy-500 mt-4">{t('Все поля обязательны.')}</p>

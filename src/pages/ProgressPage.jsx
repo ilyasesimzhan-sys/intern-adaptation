@@ -75,7 +75,7 @@ export default function ProgressPage() {
         aria-hidden="true"
         className="pointer-events-none select-none fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[130%] max-w-none sm:w-[900px] opacity-90 dark:opacity-10 mix-blend-multiply saturate-[2] contrast-125"
       />
-      <div className="relative max-w-5xl mx-auto space-y-6 [&_.card]:!bg-white/45 dark:[&_.card]:!bg-navy-900/70 [&_.card]:backdrop-blur-sm">
+      <div className="relative max-w-7xl mx-auto space-y-6 [&_.card]:!bg-white/45 dark:[&_.card]:!bg-navy-900/70 [&_.card]:backdrop-blur-sm">
         <div className="flex items-center justify-between">
           <Link to="/" className="text-sm text-navy-500 hover:text-navy-700 dark:text-navy-400 dark:hover:text-navy-200">
             {t('← На главную')}

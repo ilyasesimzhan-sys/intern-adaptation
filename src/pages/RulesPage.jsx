@@ -9,7 +9,7 @@ export default function RulesPage() {
 
   return (
     <div className="min-h-screen py-8 px-4">
-      <div className="max-w-2xl mx-auto space-y-6">
+      <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <Link to="/" className="text-sm text-navy-500 hover:text-navy-700 dark:text-navy-400 dark:hover:text-navy-200">
             {t('← На главную')}
@@ -17,15 +17,15 @@ export default function RulesPage() {
           <ThemeToggle />
         </div>
 
-        <div className="card">
+        <div className="card lg:p-8">
           <div className="flex items-center gap-3 mb-4">
             <span className="w-10 h-10 rounded-xl bg-navy-700 dark:bg-sky-500 flex items-center justify-center text-lg shrink-0">
               📋
             </span>
-            <h1 className="text-xl font-bold">{t('Правила адаптационной программы')}</h1>
+            <h1 className="text-xl lg:text-2xl font-bold">{t('Правила адаптационной программы')}</h1>
           </div>
           {data.settings.programRules ? (
-            <p className="text-sm whitespace-pre-wrap text-navy-700 dark:text-navy-200">
+            <p className="text-sm lg:text-base leading-relaxed whitespace-pre-wrap text-navy-700 dark:text-navy-200">
               {data.settings.programRules}
             </p>
           ) : (

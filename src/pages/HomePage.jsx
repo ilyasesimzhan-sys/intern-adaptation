@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store/StoreContext.jsx'
 import StagePath from '../components/StagePath.jsx'
 import { groupsWithCounts, openGroupsWithSpace, AUTO_CLOSE_TIME } from '../lib/groups'
@@ -105,6 +105,15 @@ export default function HomePage() {
     { value: learningCount, label: t('групп учатся') },
     { value: internsCount, label: t('стажёров в программе') },
   ]
+
+  // Ссылка /?video=1 (например, из анкеты) сразу прокручивает к видео и включает его.
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    if (searchParams.get('video') !== '1') return
+    const id = setTimeout(scrollToVideo, 300)
+    setSearchParams({}, { replace: true })
+    return () => clearTimeout(id)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   function scrollToVideo() {
     document.getElementById('video')?.scrollIntoView({ behavior: 'smooth', block: 'start' })

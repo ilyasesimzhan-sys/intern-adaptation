@@ -149,7 +149,7 @@ export default function DashboardLayout() {
             {t('Выйти')}
           </button>
         </div>
-        <main className="relative z-10 flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto">
+        <main className="relative z-10 flex-1 p-4 sm:p-6 max-w-[1760px] w-full mx-auto">
           <div key={location.pathname} className="animate-fadein">
             <Suspense fallback={<PageLoader />}>
               <Outlet />
