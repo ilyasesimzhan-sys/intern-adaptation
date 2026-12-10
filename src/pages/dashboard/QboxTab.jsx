@@ -7,12 +7,11 @@ import { formatDate } from '../../lib/date'
 import { msg, useI18n } from '../../i18n/I18nContext.jsx'
 import { compareGroupsFresh } from '../../lib/groupOrder'
 import Avatar from '../../components/Avatar.jsx'
-import { EmptyNote, MiniBar, PageHero, Panel, SearchBox } from '../../components/ui/Page.jsx'
+import { EmptyNote, MiniBar, PageHero, Panel, Pill, SearchBox } from '../../components/ui/Page.jsx'
 
 const COLUMNS = [
   { key: 'lastName', label: msg('Фамилия') },
   { key: 'firstName', label: msg('Имя') },
-  { key: 'email', label: msg('Электронная почта') },
   { key: 'department', label: msg('Подразделение') },
   { key: 'position', label: msg('Должность') },
   { key: 'city', label: msg('Город/район') },
@@ -81,8 +80,16 @@ export default function QboxTab() {
   const admin = isTrainerAdmin(currentTrainer)
   const [searchByGroup, setSearchByGroup] = useState({})
   const [openIds, setOpenIds] = useState({})
+  const [pickedTrainerId, setPickedTrainerId] = useState(null)
 
-  const startedGroups = activeVisibleGroups(groups, currentTrainer).filter(qboxGroupStarted).sort(compareGroupsFresh)
+  // Обычный тренер видит только свои группы. Главный тренер выбирает, чьи группы смотреть — по одному тренеру.
+  const allStarted = activeVisibleGroups(groups, currentTrainer).filter(qboxGroupStarted).sort(compareGroupsFresh)
+  const trainersWithGroups = trainers
+    .filter((tr) => allStarted.some((g) => g.ownerId === tr.id))
+    .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ru'))
+  const defaultTrainerId = trainersWithGroups.some((tr) => tr.id === currentTrainer?.id) ? currentTrainer.id : trainersWithGroups[0]?.id
+  const viewedTrainerId = admin ? (trainersWithGroups.some((tr) => tr.id === pickedTrainerId) ? pickedTrainerId : defaultTrainerId) : currentTrainer?.id
+  const startedGroups = allStarted.filter((g) => g.ownerId === viewedTrainerId)
   const startedInterns = startedGroups.flatMap((g) => qboxInternsOf(g, allInterns))
   const granted = startedInterns.filter(qboxGranted).length
 
@@ -117,6 +124,28 @@ export default function QboxTab() {
       />
 
       {admin && <TrainerControl rows={qboxByTrainer(groups.filter((g) => !g.archived), allInterns, trainers)} />}
+
+      {admin && trainersWithGroups.length > 0 && (
+        <Panel>
+          <div className="space-y-2">
+            <div className="text-xs font-semibold uppercase tracking-wide text-navy-400">{t('Тренер')}</div>
+            <div className="flex flex-wrap gap-2">
+              {trainersWithGroups.map((tr) => {
+                const list = allStarted.filter((g) => g.ownerId === tr.id).flatMap((g) => qboxInternsOf(g, allInterns))
+                const left = list.filter((i) => !qboxGranted(i)).length
+                return (
+                  <Pill key={tr.id} active={tr.id === viewedTrainerId} activeClass="bg-violet-500 text-white border-violet-500" onClick={() => setPickedTrainerId(tr.id)}>
+                    <Avatar src={tr.photo} name={tr.name} position={tr.photoPosition} size={20} />
+                    {tr.name}
+                    {tr.id === currentTrainer?.id ? ` (${t('я')})` : ''}
+                    {left > 0 && <span className="text-[10px] font-bold px-1.5 rounded-full bg-warning-500 text-white">{left}</span>}
+                  </Pill>
+                )
+              })}
+            </div>
+          </div>
+        </Panel>
+      )}
 
       {startedGroups.length === 0 ? (
         <EmptyNote icon="⏳">
@@ -204,7 +233,7 @@ export default function QboxTab() {
                         <SearchBox
                           value={groupSearch}
                           onChange={(v) => setSearchByGroup((prev) => ({ ...prev, [group.id]: v }))}
-                          placeholder={t('Поиск по ФИО, email...')}
+                          placeholder={t('Поиск по ФИО...')}
                         />
                         <div className="overflow-x-auto">
                           <table className="w-full text-sm min-w-[1000px]">

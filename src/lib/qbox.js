@@ -3,7 +3,7 @@ import { formatDate } from './date'
 
 // Доступ в базу знаний Qbox. Логин и пароль вносит тренер, который ведёт группу,
 // затем отмечает «Доступ передан» — эта отметка и есть контроль для главного тренера.
-// Анкетные данные для учётных записей пока те же, что для iSpring.
+// Анкетные данные для учётных записей — ФИО, подразделение, должность, город (без почты: она совпадает с логином iSpring).
 
 // Доступ нужен группам, у которых началось обучение (сбор анкет закрыт), и только действующим стажёрам.
 export function qboxGroupStarted(group) {
@@ -45,7 +45,6 @@ export function downloadQboxReport(group, interns, trainerName = '') {
     Тренер: trainerName,
     Фамилия: i.lastName,
     Имя: i.firstName,
-    'Электронная почта': i.email,
     Подразделение: i.department,
     Должность: i.position,
     'Город/район': i.city,
@@ -55,7 +54,7 @@ export function downloadQboxReport(group, interns, trainerName = '') {
   }))
 
   const sheet = XLSX.utils.json_to_sheet(rows.length ? rows : [{}])
-  sheet['!cols'] = [5, 22, 16, 14, 28, 14, 26, 18, 18, 16, 15].map((wch) => ({ wch }))
+  sheet['!cols'] = [5, 22, 16, 14, 14, 26, 18, 18, 16, 15].map((wch) => ({ wch }))
   const workbook = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(workbook, sheet, 'Qbox')
 
