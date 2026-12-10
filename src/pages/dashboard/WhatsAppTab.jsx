@@ -7,6 +7,7 @@ import { isTrainerAdmin } from '../../lib/roles'
 import { filterInternsBySearch } from '../../lib/internSearch'
 import { useI18n } from '../../i18n/I18nContext.jsx'
 import { compareGroupsFresh } from '../../lib/groupOrder'
+import { copyText } from '../../lib/clipboard'
 import Avatar from '../../components/Avatar.jsx'
 import { EmptyNote, MiniBar, PageHero, Panel, Pill, SearchBox, SegTabs } from '../../components/ui/Page.jsx'
 
@@ -68,6 +69,72 @@ function RecipientRow({ title, lines, sentAt, onMark, onReset, href }) {
         💬 {t('Написать')}
       </a>
     </div>
+  )
+}
+
+// Номер в виде +77001234567 — так его понимает WhatsApp. 8XXXXXXXXXX и номера без кода приводятся к +7.
+function normalizePhone(phone) {
+  let d = (phone || '').replace(/\D/g, '')
+  if (!d) return ''
+  if (d.length === 11 && d.startsWith('8')) d = '7' + d.slice(1)
+  if (d.length === 10) d = '7' + d
+  return '+' + d
+}
+
+// Номера стажёров группы по порядку (как в списке ниже) — чтобы скопировать и отправить в WhatsApp.
+function PhoneListPanel({ interns }) {
+  const { t } = useI18n()
+  const [withNames, setWithNames] = useState(false)
+  const [copied, setCopied] = useState(null)
+  const rows = interns.map((i) => ({ id: i.id, name: `${i.lastName} ${i.firstName}`.trim(), phone: normalizePhone(i.phone) }))
+  const withPhone = rows.filter((r) => r.phone)
+  const missing = rows.filter((r) => !r.phone)
+  const text = withPhone.map((r) => (withNames ? `${r.phone} — ${r.name}` : r.phone)).join('\n')
+
+  async function copy() {
+    const ok = await copyText(text)
+    setCopied(ok ? 'ok' : 'error')
+    setTimeout(() => setCopied(null), 2000)
+  }
+
+  return (
+    <Panel
+      icon="📋"
+      tone="bg-success-500"
+      title={t('Номера стажёров')}
+      sub={t('{n} номеров по порядку — скопируйте и отправьте в WhatsApp', { n: withPhone.length })}
+      right={
+        <button
+          type="button"
+          onClick={copy}
+          disabled={withPhone.length === 0}
+          className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-success-500 text-white hover:bg-success-600 disabled:opacity-60 whitespace-nowrap"
+        >
+          {copied === 'ok' ? '✓ ' + t('Скопировано') : copied === 'error' ? t('Не удалось скопировать') : '📋 ' + t('Скопировать номера')}
+        </button>
+      }
+    >
+      <div className="space-y-2">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={withNames} onChange={(e) => setWithNames(e.target.checked)} className="w-4 h-4" />
+          {t('Добавить ФИО рядом с номером')}
+        </label>
+        <ol className="rounded-xl border border-navy-100 dark:border-navy-800 bg-navy-50/50 dark:bg-navy-950/40 divide-y divide-navy-100 dark:divide-navy-800 max-h-72 overflow-y-auto font-mono text-sm select-all">
+          {withPhone.map((r, idx) => (
+            <li key={r.id} className="flex gap-3 px-3 py-1.5">
+              <span className="w-6 text-right text-navy-400 select-none">{idx + 1}.</span>
+              <span>{r.phone}</span>
+              {withNames && <span className="font-sans text-navy-500 dark:text-navy-400">— {r.name}</span>}
+            </li>
+          ))}
+        </ol>
+        {missing.length > 0 && (
+          <p className="text-xs text-warning-600 dark:text-warning-500">
+            ⚠ {t('Без номера телефона:')} {missing.map((r) => r.name).join(', ')}
+          </p>
+        )}
+      </div>
+    </Panel>
   )
 }
 
@@ -287,6 +354,8 @@ export default function WhatsAppTab() {
           <p className="text-sm text-navy-500 dark:text-navy-400 line-clamp-2 italic">«{isManagers ? managerTemplate : template}»</p>
         )}
       </Panel>
+
+      {!isManagers && interns.length > 0 && <PhoneListPanel interns={interns} />}
 
       {!isManagers && (
         <div className="space-y-2">
