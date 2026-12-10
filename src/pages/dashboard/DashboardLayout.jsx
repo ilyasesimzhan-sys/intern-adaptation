@@ -26,6 +26,7 @@ const MENU = [
     items: [
       { to: 'settings', icon: '🗂', label: msg('Настройки сбора'), tone: 'bg-sky-600' },
       { to: 'ispring', icon: '🔐', label: msg('Логины iSpring'), tone: 'bg-teal-500' },
+      { to: 'qbox', icon: '🗝', label: msg('Логины Qbox'), tone: 'bg-violet-500' },
       { to: 'rules', icon: '📜', label: msg('Правила программы'), tone: 'bg-amber-500' },
       { to: 'knowledge', icon: '📚', label: msg('База знаний'), tone: 'bg-violet-600' },
       { to: 'archive', icon: '🗄', label: msg('Архив'), tone: 'bg-navy-500' },

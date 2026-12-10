@@ -41,6 +41,7 @@ const InternsTab = lazy(() => import('./pages/dashboard/InternsTab.jsx'))
 const ExamTab = lazy(() => import('./pages/dashboard/ExamTab.jsx'))
 const WhatsAppTab = lazy(() => import('./pages/dashboard/WhatsAppTab.jsx'))
 const IspringTab = lazy(() => import('./pages/dashboard/IspringTab.jsx'))
+const QboxTab = lazy(() => import('./pages/dashboard/QboxTab.jsx'))
 const ArchiveTab = lazy(() => import('./pages/dashboard/ArchiveTab.jsx'))
 const KnowledgeBaseTab = lazy(() => import('./pages/dashboard/KnowledgeBaseTab.jsx'))
 const BackupsTab = lazy(() => import('./pages/dashboard/BackupsTab.jsx'))
@@ -79,6 +80,7 @@ export default function App() {
         <Route path="exam" element={<ExamTab />} />
         <Route path="whatsapp" element={<WhatsAppTab />} />
         <Route path="ispring" element={<IspringTab />} />
+        <Route path="qbox" element={<QboxTab />} />
         <Route path="archive" element={<ArchiveTab />} />
         <Route path="knowledge" element={<KnowledgeBaseTab />} />
         {/* Журнал действий перенесён в «Тренеры» — старая ссылка ведёт туда. */}

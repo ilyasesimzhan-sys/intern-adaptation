@@ -25,6 +25,7 @@ const SHEETS = [
   { icon: '👤', label: 'Сводка по тренерам', tone: 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300' },
   { icon: '🎓', label: 'Стажёры: посещаемость, ДЗ, экзамен', tone: 'bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-500' },
   { icon: '📅', label: 'Посещаемость и ДЗ по занятиям', tone: 'bg-warning-50 text-warning-600 dark:bg-warning-500/10 dark:text-warning-500' },
+  { icon: '🔑', label: 'Учётки iSpring и Qbox: кому созданы, кому нет', tone: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300' },
 ]
 
 // Второй файл — «Регионы и подразделения».

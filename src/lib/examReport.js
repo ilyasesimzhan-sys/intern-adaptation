@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx'
+import { qboxStatusText } from './qbox'
 import { getExamAnswers, getRetakeAnswers, examPercent, getInternExamStatus, getWeakTopics } from './exam'
 import { formatDate, trainingPeriod } from './date'
 import { homeworkLessons } from './lessons'
@@ -73,6 +74,7 @@ export function internReportRow(intern, group, ownerName) {
     'Результат экзамена, %': `${examPercent(first)}%`,
     Пересдача: retake ? `${examPercent(retake)}%` : '',
     'Бизнес-тренер': ownerName,
+    'Доступ в Qbox': qboxStatusText(i),
     Итог: i.withdrawn ? 'Отказался от обучения' : OUTCOME_LABEL[status.code] || status.label,
     Рекомендации: buildRecommendation(i, lessons),
     Комментарий: i.withdrawn ? i.withdrawnReason || 'Причина не указана' : i.examFinalComment || '',

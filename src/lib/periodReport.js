@@ -3,7 +3,7 @@ import { computeGroupStats } from './groupStats'
 import { internReportRow } from './examReport'
 import { formatDate, trainingPeriod } from './date'
 import { firstLessonId } from './lessons'
-import { HOMEWORK_STATUSES } from './constants'
+import { HOMEWORK_STATUSES, REGIONS } from './constants'
 
 // Сводный отчёт для руководства: несколько групп сразу (по тренеру, за период) в одном Excel-файле.
 
@@ -62,11 +62,12 @@ function buildSheets(groups, interns, trainers) {
   const byTrainer = new Map()
   groups.forEach((g) => {
     const s = stats.get(g.id)
-    const row = byTrainer.get(g.ownerId) || { groups: 0, interns: 0, withdrawn: 0, passed: 0, att: [0, 0], hw: [0, 0] }
+    const row = byTrainer.get(g.ownerId) || { groups: 0, interns: 0, withdrawn: 0, passed: 0, att: [0, 0], hw: [0, 0], qbox: 0 }
     row.groups += 1
     row.interns += s.internCount
     row.withdrawn += s.withdrawnCount
     row.passed += s.exam.passed
+    row.qbox += internsOf(g).filter((i) => !i.withdrawn && i.qboxGrantedAt).length
     if (s.attendancePct !== null) row.att = [row.att[0] + s.attendancePct * s.internCount, row.att[1] + s.internCount]
     if (s.homeworkPct !== null) row.hw = [row.hw[0] + s.homeworkPct * s.internCount, row.hw[1] + s.internCount]
     byTrainer.set(g.ownerId, row)
@@ -81,6 +82,7 @@ function buildSheets(groups, interns, trainers) {
     'Сдали, % от стажёров': r.interns ? `${Math.round((r.passed / r.interns) * 100)}%` : '',
     'Посещаемость, %': avg(r.att),
     'Выполнение ДЗ, %': avg(r.hw),
+    'Доступ в Qbox передан': `${r.qbox} из ${r.interns}`,
   }))
 
   const internRows = []
@@ -105,11 +107,41 @@ function buildSheets(groups, interns, trainers) {
     })
   })
 
+  // Учётные записи: кому созданы логины iSpring и Qbox, а кому нет (отказавшиеся не нужны).
+  // Сначала стажёры, у которых чего-то не хватает, — их видно сразу.
+  const accountRows = []
+  // Группы, где ещё идёт сбор анкет, пропускаем: учётки создаются после начала обучения.
+  groups.filter((g) => !g.isOpen).forEach((g) => {
+    internsOf(g)
+      .filter((i) => !i.withdrawn)
+      .forEach((i) => {
+        const ispring = !!i.ispringLogin
+        const qbox = !!(i.qboxLogin && i.qboxPassword)
+        accountRows.push({
+          Группа: g.name,
+          'Бизнес-тренер': trainerName(g.ownerId),
+          Фамилия: i.lastName,
+          Имя: i.firstName,
+          Регион: REGIONS.find((r) => r.value === i.region)?.label || i.region || '',
+          'Город/район': i.city || '',
+          Подразделение: i.department || '',
+          'Учётка iSpring': ispring ? 'Создана' : 'Нет',
+          'Логин iSpring': i.ispringLogin || '',
+          'Учётка Qbox': qbox ? 'Создана' : 'Нет',
+          'Логин Qbox': i.qboxLogin || '',
+          'Доступ Qbox передан стажёру': i.qboxGrantedAt ? formatDate(i.qboxGrantedAt) : 'Нет',
+          'Чего не хватает': [!ispring && 'iSpring', !qbox && 'Qbox', qbox && !i.qboxGrantedAt && 'передать Qbox'].filter(Boolean).join(', ') || '—',
+        })
+      })
+  })
+  accountRows.sort((a, b) => (a['Чего не хватает'] === '—') - (b['Чего не хватает'] === '—'))
+
   return [
     ['Сводка по группам', summary],
     ['Сводка по тренерам', trainerRows],
     ['Стажёры', internRows],
     ['Посещаемость и ДЗ', lessonRows],
+    ['Учётки iSpring и Qbox', accountRows],
   ]
 }
 

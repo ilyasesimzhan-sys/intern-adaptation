@@ -7,6 +7,7 @@ import { computeReminders } from '../../lib/reminders'
 import { getInternExamStatus, getActiveAnswers, getRetakeAnswers, isExamGraded, examPercent } from '../../lib/exam'
 import { formatDate } from '../../lib/date'
 import { REGIONS, DEPARTMENTS, GROUP_CAPACITY } from '../../lib/constants'
+import { qboxGranted, qboxGroupStarted, qboxInternsOf } from '../../lib/qbox'
 import Avatar from '../../components/Avatar.jsx'
 import EmptyState from '../../components/EmptyState.jsx'
 import { SegTabs } from '../../components/ui/Page.jsx'
@@ -123,7 +124,9 @@ function buildStats(groups, interns, trainers) {
       const ppl = people.filter((i) => ownIds.has(i.groupId))
       const passed = ppl.filter((i) => outcomeOf(i) === 'passed').length
       const failed = ppl.filter((i) => outcomeOf(i) === 'failed').length
-      return { trainer: t, groups: own.length, interns: ppl.length, passed, rate: pct(passed, passed + failed) }
+      const qboxList = own.filter(qboxGroupStarted).flatMap((g) => qboxInternsOf(g, interns))
+      const qbox = { done: qboxList.filter(qboxGranted).length, total: qboxList.length }
+      return { trainer: t, groups: own.length, interns: ppl.length, passed, rate: pct(passed, passed + failed), qbox }
     })
     .filter((x) => x.groups > 0)
     .sort((a, b) => b.passed - a.passed || b.interns - a.interns)
@@ -659,6 +662,7 @@ export default function OverviewTab() {
                       <th className="py-2 pr-3 text-right">{t('Стажёров')}</th>
                       <th className="py-2 pr-3 text-right">{t('Обучено')}</th>
                       <th className="py-2 pr-3 w-48">{t('Успешность')}</th>
+                      <th className="py-2 pr-3 text-right whitespace-nowrap" title={t('Доступ в Qbox передан стажёрам начавшихся групп')}>{t('Доступ Qbox')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -681,6 +685,21 @@ export default function OverviewTab() {
                             </div>
                             <span className="w-9 text-right text-xs">{x.rate === null ? '—' : `${x.rate}%`}</span>
                           </div>
+                        </td>
+                        <td className="py-2 pr-3 text-right whitespace-nowrap">
+                          {x.qbox.total === 0 ? (
+                            <span className="text-navy-400">—</span>
+                          ) : (
+                            <Link
+                              to="../qbox"
+                              className={
+                                'font-semibold hover:underline ' +
+                                (x.qbox.done < x.qbox.total ? 'text-danger-600 dark:text-danger-500' : 'text-success-600 dark:text-success-500')
+                              }
+                            >
+                              {x.qbox.done} / {x.qbox.total}
+                            </Link>
+                          )}
                         </td>
                       </tr>
                     ))}
