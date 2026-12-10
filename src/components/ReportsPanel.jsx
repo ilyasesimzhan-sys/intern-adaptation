@@ -3,6 +3,7 @@ import { useStore } from '../store/StoreContext.jsx'
 import { visibleGroups } from '../lib/roles'
 import { trainingPeriod, formatDate } from '../lib/date'
 import { downloadPeriodReport, groupInPeriod } from '../lib/periodReport'
+import { downloadRegionDeptReport } from '../lib/regionDeptReport'
 import { compareGroupsFresh } from '../lib/groupOrder'
 import Avatar from './Avatar.jsx'
 import { useI18n } from '../i18n/I18nContext.jsx'
@@ -24,6 +25,16 @@ const SHEETS = [
   { icon: '👤', label: 'Сводка по тренерам', tone: 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300' },
   { icon: '🎓', label: 'Стажёры: посещаемость, ДЗ, экзамен', tone: 'bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-500' },
   { icon: '📅', label: 'Посещаемость и ДЗ по занятиям', tone: 'bg-warning-50 text-warning-600 dark:bg-warning-500/10 dark:text-warning-500' },
+]
+
+// Второй файл — «Регионы и подразделения».
+const GEO_SHEETS = [
+  { icon: '📈', label: 'Итоги: сколько прошли обучение', tone: 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300' },
+  { icon: '🗺', label: 'По регионам', tone: 'bg-teal-50 text-teal-700 dark:bg-teal-500/10 dark:text-teal-300' },
+  { icon: '🏙', label: 'По городам и районам (по регионам)', tone: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300' },
+  { icon: '🏢', label: 'По подразделениям', tone: 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300' },
+  { icon: '🔀', label: 'Регион × подразделение', tone: 'bg-warning-50 text-warning-600 dark:bg-warning-500/10 dark:text-warning-500' },
+  { icon: '🎓', label: 'Каждый стажёр: регион, подразделение, итог', tone: 'bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-500' },
 ]
 
 function ymd(d) {
@@ -176,6 +187,15 @@ export default function ReportsPanel() {
     downloadPeriodReport(selected, data.interns, data.trainers, { title, ...period })
   }
 
+  function downloadGeo() {
+    const title = mode === 'group' ? selected[0]?.name || 'группа' : trainerId ? trainerName(trainerId) || 'тренер' : 'все тренеры'
+    downloadRegionDeptReport(selected, data.interns, data.trainers, {
+      title,
+      scopeText: trainerId ? trainerName(trainerId) : 'Все тренеры',
+      periodText: mode === 'group' ? `${selected[0]?.name || ''} (${periodLabel})` : from || to ? periodLabel : 'Всё время',
+    })
+  }
+
   return (
     <div className="space-y-5">
       {/* Шапка со сводкой — что попадёт в файл */}
@@ -201,6 +221,13 @@ export default function ReportsPanel() {
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold bg-white text-emerald-700 shadow hover:bg-emerald-50 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
           >
             {loading ? t('Загрузка архива...') : t('⬇ Скачать отчёт в Excel')}
+          </button>
+          <button
+            disabled={loading || selected.length === 0}
+            onClick={downloadGeo}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold bg-white/15 text-white border border-white/40 hover:bg-white/25 disabled:opacity-60 disabled:cursor-not-allowed transition-colors sm:ml-2 mt-2 sm:mt-0"
+          >
+            🗺 {t('Регионы и подразделения (Excel)')}
           </button>
         </div>
       </div>
@@ -293,12 +320,26 @@ export default function ReportsPanel() {
       </div>
 
       <StepCard n="3" title={t('Что попадёт в файл')} color="bg-success-500">
-        <div className="flex flex-wrap gap-2">
-          {SHEETS.map((s) => (
-            <span key={s.label} className={'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ' + s.tone}>
-              {s.icon} {t(s.label)}
-            </span>
-          ))}
+        <div className="space-y-2">
+          <div className="text-xs font-semibold text-navy-500 dark:text-navy-400">⬇ {t('Отчёт в Excel')}</div>
+          <div className="flex flex-wrap gap-2">
+            {SHEETS.map((s) => (
+              <span key={s.label} className={'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ' + s.tone}>
+                {s.icon} {t(s.label)}
+              </span>
+            ))}
+          </div>
+          <div className="text-xs font-semibold text-navy-500 dark:text-navy-400 pt-1">🗺 {t('Регионы и подразделения (Excel)')}</div>
+          <div className="flex flex-wrap gap-2">
+            {GEO_SHEETS.map((s) => (
+              <span key={s.label} className={'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ' + s.tone}>
+                {s.icon} {t(s.label)}
+              </span>
+            ))}
+          </div>
+          <p className="text-xs text-navy-400 dark:text-navy-500">
+            {t('Данные на сегодня: количество и проценты стажёров, прошедших обучение, по регионам, городам и районам, подразделениям, плюс список по каждому стажёру.')}
+          </p>
         </div>
 
         {selected.length === 0 ? (
