@@ -113,7 +113,7 @@ export default function QboxTab() {
         gradient="violet"
         title={t('Логины Qbox')}
         subtitle={t(
-          'Доступ стажёров в базу знаний Qbox. Логин и пароль вносит тренер, который ведёт группу, а после передачи стажёру отмечает «Доступ передан».',
+          'Доступ стажёров в базу знаний Qbox. Логин и пароль вносит тренер, который ведёт группу (или главный тренер), а после передачи стажёру отмечает «Доступ передан».',
         )}
         tiles={[
           { icon: '🗂', accent: 'bg-sky-400/30', label: t('Групп начали обучение'), value: startedGroups.length },
@@ -157,7 +157,8 @@ export default function QboxTab() {
             const interns = qboxInternsOf(group, allInterns)
             const numberOf = new Map(interns.map((i, n) => [i.id, n + 1]))
             const trainerName = trainers.find((tr) => tr.id === group.ownerId)?.name || ''
-            const canEdit = group.ownerId === currentTrainer?.id
+            // Вносить логины может тренер группы, а также главный тренер (подстраховать тренера).
+            const canEdit = admin || group.ownerId === currentTrainer?.id
             const groupSearch = searchByGroup[group.id] || ''
             const visibleInterns = filterInternsBySearch(interns, groupSearch)
             const done = interns.filter(qboxGranted).length
