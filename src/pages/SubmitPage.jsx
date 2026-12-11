@@ -21,6 +21,7 @@ const EMPTY_FORM = {
   phone: '',
   managerName: '',
   managerContact: '',
+  sdn: '',
   city: '',
   cityOther: '',
 }
@@ -143,7 +144,7 @@ export default function SubmitPage() {
   function validate() {
     const errs = {}
     for (const key of Object.keys(EMPTY_FORM)) {
-      if (key === 'cityOther') continue
+      if (key === 'cityOther' || key === 'sdn') continue
       if (!form[key].trim()) errs[key] = REQUIRED
     }
     if (form.city === 'Другой' && !form.cityOther.trim()) {
@@ -377,6 +378,7 @@ export default function SubmitPage() {
       rows: [
         [t('ФИО руководителя'), shown.managerName],
         [t('Контакты руководителя'), form.managerContact],
+        [t('СДН'), form.sdn],
       ],
     },
   ]
@@ -565,6 +567,10 @@ export default function SubmitPage() {
               <div className="grid lg:grid-cols-2 gap-4">
                 {renderField({ key: 'managerName', label: t('ФИО руководителя') })}
                 {renderPhoneField('managerContact', t('Контакты руководителя'))}
+                <div className="lg:col-span-2">
+                  {renderField({ key: 'sdn', label: t('СДН стажёра (логин), если уже выдан'), placeholder: t('Можно оставить пустым') })}
+                  <p className="mt-1 text-xs text-navy-400 dark:text-navy-500">{t('По СДН стажёру откроют доступ в базу знаний Qbox. Пароль не указывайте.')}</p>
+                </div>
               </div>
             )}
 

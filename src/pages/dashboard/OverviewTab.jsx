@@ -7,7 +7,7 @@ import { computeReminders } from '../../lib/reminders'
 import { getInternExamStatus, getActiveAnswers, getRetakeAnswers, isExamGraded, examPercent } from '../../lib/exam'
 import { formatDate } from '../../lib/date'
 import { REGIONS, DEPARTMENTS, GROUP_CAPACITY } from '../../lib/constants'
-import { qboxGranted, qboxGroupStarted, qboxInternsOf } from '../../lib/qbox'
+import { computeQboxReminders, qboxGranted, qboxGroupStarted, qboxInternsOf } from '../../lib/qbox'
 import Avatar from '../../components/Avatar.jsx'
 import EmptyState from '../../components/EmptyState.jsx'
 import { SegTabs } from '../../components/ui/Page.jsx'
@@ -482,7 +482,10 @@ export default function OverviewTab() {
     [groups, admin, scope, currentTrainer],
   )
   const s = useMemo(() => buildStats(scopeGroups, interns, trainers), [scopeGroups, interns, trainers])
-  const reminders = useMemo(() => computeReminders(scopeGroups.filter((g) => !g.archived)), [scopeGroups])
+  const reminders = useMemo(() => {
+    const active = scopeGroups.filter((g) => !g.archived)
+    return [...computeReminders(active), ...computeQboxReminders(active, interns)]
+  }, [scopeGroups, interns])
   const trainerName = (id) => trainers.find((t) => t.id === id)?.name || ''
 
   const today = new Date()
@@ -662,7 +665,7 @@ export default function OverviewTab() {
                       <th className="py-2 pr-3 text-right">{t('Стажёров')}</th>
                       <th className="py-2 pr-3 text-right">{t('Обучено')}</th>
                       <th className="py-2 pr-3 w-48">{t('Успешность')}</th>
-                      <th className="py-2 pr-3 text-right whitespace-nowrap" title={t('Доступ в Qbox передан стажёрам начавшихся групп')}>{t('Доступ Qbox')}</th>
+                      <th className="py-2 pr-3 text-right whitespace-nowrap" title={t('Доступ в Qbox выдан стажёрам начавшихся групп')}>{t('Доступ Qbox')}</th>
                     </tr>
                   </thead>
                   <tbody>

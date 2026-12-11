@@ -9,7 +9,7 @@ import {
   AUTO_CLOSE_TIME,
 } from '../../lib/groups'
 import { GROUP_CAPACITY } from '../../lib/constants'
-import { isTrainerAdmin, activeVisibleGroups } from '../../lib/roles'
+import { isTrainerAdmin, activeVisibleGroups, isQboxOperator } from '../../lib/roles'
 import { msg, useI18n } from '../../i18n/I18nContext.jsx'
 import Avatar from '../../components/Avatar.jsx'
 import { EmptyNote } from '../../components/ui/Page.jsx'
@@ -243,7 +243,7 @@ export default function SettingsTab() {
   const trainerSelect = (value, onChange, emptyLabel, extraClass = '') => (
     <select className={'field-input ' + extraClass} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{emptyLabel}</option>
-      {trainers.map((t) => (
+      {trainers.filter((t) => !isQboxOperator(t) || t.id === currentTrainer.id).map((t) => (
         <option key={t.id} value={t.id}>
           {t.name}
           {t.id === currentTrainer.id ? ' ' + tr('(я)') : ''}
@@ -458,7 +458,7 @@ export default function SettingsTab() {
                             title={tr('Сменить тренера')}
                           >
                             <option value="">{tr('Без владельца')}</option>
-                            {trainers.map((t) => (
+                            {trainers.filter((t) => !isQboxOperator(t) || t.id === currentTrainer.id).map((t) => (
                               <option key={t.id} value={t.id}>
                                 {t.name}
                                 {t.id === currentTrainer.id ? ' ' + tr('(я)') : ''}

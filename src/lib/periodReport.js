@@ -1,3 +1,4 @@
+import { qboxSdn, qboxStage, qboxStatusText } from './qbox'
 import * as XLSX from 'xlsx'
 import { computeGroupStats } from './groupStats'
 import { internReportRow } from './examReport'
@@ -82,7 +83,7 @@ function buildSheets(groups, interns, trainers) {
     'Сдали, % от стажёров': r.interns ? `${Math.round((r.passed / r.interns) * 100)}%` : '',
     'Посещаемость, %': avg(r.att),
     'Выполнение ДЗ, %': avg(r.hw),
-    'Доступ в Qbox передан': `${r.qbox} из ${r.interns}`,
+    'Доступ в Qbox выдан': `${r.qbox} из ${r.interns}`,
   }))
 
   const internRows = []
@@ -116,7 +117,7 @@ function buildSheets(groups, interns, trainers) {
       .filter((i) => !i.withdrawn)
       .forEach((i) => {
         const ispring = !!i.ispringLogin
-        const qbox = !!(i.qboxLogin && i.qboxPassword)
+        const stage = qboxStage(i)
         accountRows.push({
           Группа: g.name,
           'Бизнес-тренер': trainerName(g.ownerId),
@@ -127,10 +128,9 @@ function buildSheets(groups, interns, trainers) {
           Подразделение: i.department || '',
           'Учётка iSpring': ispring ? 'Создана' : 'Нет',
           'Логин iSpring': i.ispringLogin || '',
-          'Учётка Qbox': qbox ? 'Создана' : 'Нет',
-          'Логин Qbox': i.qboxLogin || '',
-          'Доступ Qbox передан стажёру': i.qboxGrantedAt ? formatDate(i.qboxGrantedAt) : 'Нет',
-          'Чего не хватает': [!ispring && 'iSpring', !qbox && 'Qbox', qbox && !i.qboxGrantedAt && 'передать Qbox'].filter(Boolean).join(', ') || '—',
+          'СДН (вход в Qbox)': qboxSdn(i),
+          'Доступ в Qbox': qboxStatusText(i),
+          'Чего не хватает': [!ispring && 'iSpring', stage === 'nosdn' && 'СДН', stage === 'ready' && 'заявка в Qbox', stage === 'requested' && 'выдача Qbox'].filter(Boolean).join(', ') || '—',
         })
       })
   })

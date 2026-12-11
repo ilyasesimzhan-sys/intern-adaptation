@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store/StoreContext.jsx'
-import { isTrainerAdmin } from '../../lib/roles'
+import { isQboxOperator, isTrainerAdmin } from '../../lib/roles'
 import { getDb, hasFirebaseConfig } from '../../lib/firebase'
 import { PRESENCE_DOC } from '../../lib/presence'
 import AvatarEditor from '../../components/AvatarEditor.jsx'
@@ -114,6 +114,9 @@ export default function TrainersTab() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-lg">{t.name}</span>
+                    {isQboxOperator(t) && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-violet-500 text-white">🗝 {tr('Выдаёт доступ Qbox')}</span>
+                    )}
                     {isTrainerAdmin(t) && (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-warning-500 text-white">
                         ★ {tr('Главный логин')}
@@ -228,6 +231,18 @@ export default function TrainersTab() {
                           className="w-4 h-4"
                         />
                         {tr('Главный логин')}
+                      </label>
+                    </div>
+                    <div className="flex items-end pb-2">
+                      <label className="flex items-center gap-2 text-sm" title={tr('Не тренер: видит только заявки на доступ в Qbox и отмечает «Доступ выдан»')}>
+                        <input
+                          type="checkbox"
+                          checked={t.qboxOperator === true}
+                          disabled={isTrainerAdmin(t)}
+                          onChange={(e) => patchTrainer(t.id, { qboxOperator: e.target.checked })}
+                          className="w-4 h-4"
+                        />
+                        {tr('Выдаёт доступ в Qbox (только этот раздел)')}
                       </label>
                     </div>
                   </div>

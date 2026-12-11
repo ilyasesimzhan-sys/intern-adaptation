@@ -26,3 +26,9 @@ export function canManageGroup(group, currentTrainer) {
 export function activeVisibleGroups(groups, currentTrainer) {
   return visibleGroups(groups, currentTrainer).filter((g) => !g.archived)
 }
+
+// Отдельный вход для сотрудника, который выдаёт доступ в базу знаний Qbox (не тренер):
+// видит только раздел Qbox — очередь заявок от тренеров — и отмечает «Доступ выдан».
+export function isQboxOperator(trainer) {
+  return !!trainer && trainer.qboxOperator === true && !isTrainerAdmin(trainer)
+}

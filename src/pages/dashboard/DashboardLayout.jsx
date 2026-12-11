@@ -2,7 +2,7 @@ import { Suspense, useEffect } from 'react'
 import PageLoader from '../../components/PageLoader.jsx'
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useStore } from '../../store/StoreContext.jsx'
-import { isTrainerAdmin } from '../../lib/roles'
+import { isQboxOperator, isTrainerAdmin } from '../../lib/roles'
 import { ensureDailyBackup } from '../../lib/backup'
 import Avatar from '../../components/Avatar.jsx'
 import CreatorCard from '../../components/CreatorCard.jsx'
@@ -11,6 +11,11 @@ import logo from '../../assets/logo.jpeg'
 import { msg, useI18n } from '../../i18n/I18nContext.jsx'
 
 // Меню разбито на группы по смыслу; у каждого пункта — значок и свой цвет.
+// Отдельный вход для ответственного за Qbox — только очередь заявок.
+const QBOX_OPERATOR_MENU = [
+  { title: msg('Qbox'), items: [{ to: 'qbox', icon: '🗝', label: msg('Выдача доступа Qbox'), tone: 'bg-violet-500' }] },
+]
+
 const MENU = [
   {
     title: msg('Моя работа'),
@@ -26,7 +31,7 @@ const MENU = [
     items: [
       { to: 'settings', icon: '🗂', label: msg('Настройки сбора'), tone: 'bg-sky-600' },
       { to: 'ispring', icon: '🔐', label: msg('Логины iSpring'), tone: 'bg-teal-500' },
-      { to: 'qbox', icon: '🗝', label: msg('Логины Qbox'), tone: 'bg-violet-500' },
+      { to: 'qbox', icon: '🗝', label: msg('Доступ Qbox'), tone: 'bg-violet-500' },
       { to: 'rules', icon: '📜', label: msg('Правила программы'), tone: 'bg-amber-500' },
       { to: 'knowledge', icon: '📚', label: msg('База знаний'), tone: 'bg-violet-600' },
       { to: 'archive', icon: '🗄', label: msg('Архив'), tone: 'bg-navy-500' },
@@ -48,11 +53,18 @@ export default function DashboardLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const admin = isTrainerAdmin(currentTrainer)
+  const operator = isQboxOperator(currentTrainer)
+
+  // Ответственному за Qbox остальные разделы не нужны — всегда ведём в очередь заявок.
+  const onOperatorPage = /\/dashboard\/(qbox|profile)$/.test(location.pathname)
+  useEffect(() => {
+    if (operator && !onOperatorPage) navigate('/dashboard/qbox', { replace: true })
+  }, [operator, onOperatorPage, navigate])
 
   useEffect(() => {
     ensureDailyBackup(data, currentTrainer)
   }, [data, currentTrainer])
-  const visibleMenu = MENU.filter((section) => !section.adminOnly || admin)
+  const visibleMenu = operator ? QBOX_OPERATOR_MENU : MENU.filter((section) => !section.adminOnly || admin)
 
   function handleLogout() {
     logout()
@@ -69,7 +81,7 @@ export default function DashboardLayout() {
             aria-hidden="true"
             className="pointer-events-none select-none absolute -right-16 -top-16 w-[420px] max-w-none opacity-100 mix-blend-multiply saturate-[2.5] contrast-150 brightness-125"
           />
-          <div className="relative font-bold">{t('Кабинет тренера')}</div>
+          <div className="relative font-bold">{operator ? t('Кабинет Qbox') : t('Кабинет тренера')}</div>
           <NavLink
             to="profile"
             className={({ isActive }) =>
