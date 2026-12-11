@@ -1,0 +1,1 @@
+function e(i){return i?i.isAdmin===!0||i.isAdmin===void 0&&i.login==="trainer1":!1}function o(i,f){return e(f)?i:i.filter(s=>s.ownerId===(f==null?void 0:f.id))}function t(i,f){return!i||!f?!1:e(f)||i.ownerId===f.id}function u(i,f){return o(i,f).filter(s=>!s.archived)}function n(i){return!!i&&i.qboxOperator===!0&&!e(i)}export{n as a,u as b,t as c,e as i,o as v};
