@@ -9,6 +9,7 @@ import { formatDate } from '../../lib/date'
 import { REGIONS, DEPARTMENTS, GROUP_CAPACITY } from '../../lib/constants'
 import { computeQboxReminders, qboxGranted, qboxGroupStarted, qboxInternsOf } from '../../lib/qbox'
 import Avatar from '../../components/Avatar.jsx'
+import TrainerVideoGuide from '../../components/TrainerVideoGuide.jsx'
 import EmptyState from '../../components/EmptyState.jsx'
 import { SegTabs } from '../../components/ui/Page.jsx'
 import { msg, useI18n } from '../../i18n/I18nContext.jsx'
@@ -530,6 +531,8 @@ export default function OverviewTab() {
           </div>
         </div>
       </div>
+
+      <TrainerVideoGuide />
 
       {admin && (
         <SegTabs
