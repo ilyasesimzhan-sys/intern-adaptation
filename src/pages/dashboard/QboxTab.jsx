@@ -531,6 +531,9 @@ export default function QboxTab() {
                                     </td>
                                     <td className="py-1.5 pr-3">
                                       <StageChip intern={i} />
+                                      {!qboxGranted(i) && i.qboxMissingReason && (
+                                        <div className="mt-1 text-xs text-navy-500 dark:text-navy-400 max-w-[260px]" title={t('Причина, указанная на экзамене')}>💬 {i.qboxMissingReason}</div>
+                                      )}
                                     </td>
                                   </tr>
                                 )

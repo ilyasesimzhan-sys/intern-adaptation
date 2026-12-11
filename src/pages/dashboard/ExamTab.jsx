@@ -21,6 +21,7 @@ import {
   hasExamNotice,
 } from '../../lib/exam'
 import { downloadGroupReport } from '../../lib/examReport'
+import { QBOX_REASON_PRESETS, QBOX_STAGE_LABEL, qboxGranted, qboxGroupStarted, qboxNeedsReason, qboxStage } from '../../lib/qbox'
 import { filterInternsBySearch } from '../../lib/internSearch'
 import ExamAnswerList from '../../components/ExamAnswerList.jsx'
 import Avatar from '../../components/Avatar.jsx'
@@ -543,6 +544,11 @@ export default function ExamTab() {
                             🎲 {t('вопросы не выданы')}
                           </span>
                         )}
+                        {qboxNeedsReason(i) && !examStarted(first) && qboxGroupStarted(data.groups.find((g) => g.id === i.groupId) || {}) && (
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-danger-50 text-danger-600 dark:bg-danger-500/10 dark:text-danger-500 whitespace-nowrap" title={t('Нет доступа в Qbox — перед экзаменом укажите причину')}>
+                            🗝 {t('нет Qbox')}
+                          </span>
+                        )}
                         <ScoreCell label={t('Попытка 1')} answers={first} />
                         <ScoreCell label={t('Пересдача')} answers={retake} />
                         <span className="sm:w-52 shrink-0 sm:text-right">
@@ -579,9 +585,38 @@ export default function ExamTab() {
                     const first = getExamAnswers(i)
                     const retake = getRetakeAnswers(i)
                     const canEnd = status.code === 'failed' || status.code === 'retake_failed'
+                    // Нет доступа в Qbox и не указана причина — экзамен не начинаем (уже начатые не блокируем).
+                    // Доступ в Qbox нужен после начала обучения — в группах, где ещё идёт сбор анкет, не спрашиваем.
+                    const qboxRelevant = qboxGroupStarted(data.groups.find((g) => g.id === i.groupId) || {})
+                    const qboxBlocked = qboxRelevant && qboxNeedsReason(i) && !examStarted(first) && !retake
 
                     return (
                       <div className="space-y-4">
+
+                        {qboxRelevant && !qboxGranted(i) && (
+                          <div className={'rounded-xl border p-3 space-y-2 ' + (qboxBlocked ? 'border-danger-300 bg-danger-50/60 dark:border-danger-500/40 dark:bg-danger-500/5' : 'border-warning-300 bg-warning-50/60 dark:border-warning-500/30 dark:bg-warning-500/5')}>
+                            <div className="text-sm font-semibold">
+                              🗝 {t('У стажёра нет доступа в Qbox')} · <span className="font-normal">{t(QBOX_STAGE_LABEL[qboxStage(i)])}</span>
+                            </div>
+                            <div className="text-xs text-navy-500 dark:text-navy-400">
+                              {t('Укажите причину, почему нет СДН и доступа в Qbox. Без причины экзамен не начать.')}
+                            </div>
+                            <textarea
+                              rows={2}
+                              className="field-input text-sm"
+                              value={i.qboxMissingReason || ''}
+                              placeholder={t('Причина отсутствия доступа в Qbox')}
+                              onChange={(e) => patchInternField(i.id, 'qboxMissingReason', e.target.value)}
+                            />
+                            <div className="flex flex-wrap gap-1.5">
+                              {QBOX_REASON_PRESETS.map((r) => (
+                                <button key={r} type="button" onClick={() => patchInternField(i.id, 'qboxMissingReason', t(r))} className="px-2 py-0.5 rounded-full text-xs border border-navy-200 dark:border-navy-700 hover:bg-white dark:hover:bg-navy-800">
+                                  {t(r)}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
 
                         {hasExamNotice(status) && (
                           <Link to={`/certificate/${i.id}`} target="_blank" rel="noreferrer" className="btn-secondary text-xs px-3 py-1.5 inline-flex">
@@ -600,7 +635,7 @@ export default function ExamTab() {
                               value={i.examDate || ''}
                               onChange={(e) => patchInternField(i.id, 'examDate', e.target.value)}
                             />
-                            {!retake && !examStarted(first) && bank.length >= EXAM_QUESTION_COUNT && (
+                            {!retake && !examStarted(first) && bank.length >= EXAM_QUESTION_COUNT && !qboxBlocked && (
                               <button
                                 onClick={() => assignQuestions(i.id)}
                                 className="btn-primary text-xs px-3 py-1 normal-case tracking-normal"
@@ -609,10 +644,13 @@ export default function ExamTab() {
                               </button>
                             )}
                           </div>
+                          {qboxBlocked && (
+                            <p className="text-xs font-semibold text-danger-600 dark:text-danger-500">🔒 {t('Сначала укажите причину отсутствия доступа в Qbox')}</p>
+                          )}
                           <ExamAnswerList
                             questions={questions}
                             answers={first}
-                            onToggle={(qIdx) => toggleAnswer(i.id, 'examAnswers', qIdx)}
+                            onToggle={(qIdx) => !qboxBlocked && toggleAnswer(i.id, 'examAnswers', qIdx)}
                             onQuestionChange={(qIdx, text) => patchInternQuestion(i.id, qIdx, text)}
                           />
                         </div>

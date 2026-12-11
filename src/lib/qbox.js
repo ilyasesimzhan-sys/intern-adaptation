@@ -142,3 +142,12 @@ export function downloadQboxList(interns, { groups = [], trainers = [], fileName
   XLSX.utils.book_append_sheet(workbook, sheet, 'Qbox')
   XLSX.writeFile(workbook, `${fileName.replace(/[\\/:*?"<>|]/g, '_').slice(0, 100)}.xlsx`)
 }
+
+// Перед итоговым экзаменом: если доступа в Qbox нет, тренер обязан указать причину.
+export const qboxNeedsReason = (intern) => !qboxGranted(intern) && !String(intern.qboxMissingReason || '').trim()
+
+export const QBOX_REASON_PRESETS = [
+  msg('Руководитель не выдал СДН'),
+  msg('СДН выдан, но доступ в Qbox ещё не открыт'),
+  msg('Стажёр отсутствовал (больничный/отпуск), СДН не оформлен'),
+]

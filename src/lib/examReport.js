@@ -75,6 +75,7 @@ export function internReportRow(intern, group, ownerName) {
     Пересдача: retake ? `${examPercent(retake)}%` : '',
     'Бизнес-тренер': ownerName,
     'Доступ в Qbox': qboxStatusText(i),
+    'Причина без Qbox': i.qboxGrantedAt ? '' : i.qboxMissingReason || '',
     Итог: i.withdrawn ? 'Отказался от обучения' : OUTCOME_LABEL[status.code] || status.label,
     Рекомендации: buildRecommendation(i, lessons),
     Комментарий: i.withdrawn ? i.withdrawnReason || 'Причина не указана' : i.examFinalComment || '',

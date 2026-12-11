@@ -130,6 +130,7 @@ function buildSheets(groups, interns, trainers) {
           'Логин iSpring': i.ispringLogin || '',
           'СДН (вход в Qbox)': qboxSdn(i),
           'Доступ в Qbox': qboxStatusText(i),
+          'Причина без Qbox': i.qboxGrantedAt ? '' : i.qboxMissingReason || '',
           'Чего не хватает': [!ispring && 'iSpring', stage === 'nosdn' && 'СДН', stage === 'ready' && 'заявка в Qbox', stage === 'requested' && 'выдача Qbox'].filter(Boolean).join(', ') || '—',
         })
       })
