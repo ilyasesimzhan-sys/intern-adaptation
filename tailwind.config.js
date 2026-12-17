@@ -62,6 +62,10 @@ export default {
           '0%, 100%': { transform: 'translateY(0)' },
           '50%': { transform: 'translateY(-6px)' },
         },
+        'slidein-right': {
+          '0%': { opacity: '0', transform: 'translateX(32px)' },
+          '100%': { opacity: '1', transform: 'translateX(0)' },
+        },
         fadein: {
           '0%': { opacity: '0', transform: 'translateY(6px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
@@ -96,6 +100,7 @@ export default {
         'chase-sweep': 'chase-sweep 2.8s ease-in-out infinite',
         'chase-blink': 'chase-blink 2.8s ease-in-out infinite',
         fadein: 'fadein 0.25s ease-out',
+        'slidein-right': 'slidein-right 0.25s ease-out',
         float: 'float 3.5s ease-in-out infinite',
         drift: 'drift 14s ease-in-out infinite',
         'spin-slow': 'spin-slow 1.6s linear infinite',

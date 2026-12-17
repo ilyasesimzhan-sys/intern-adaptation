@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store/StoreContext.jsx'
 import { HOMEWORK_STATUSES, KZ_CITIES, DEPARTMENTS, REGIONS } from '../../lib/constants'
@@ -13,6 +13,7 @@ import { copyText } from '../../lib/clipboard'
 import { filterInternsBySearch, internMatchesQuery } from '../../lib/internSearch'
 import { NAME_FIELDS, properName, withProperNames } from '../../lib/nameCase'
 import Avatar from '../../components/Avatar.jsx'
+import InternProfileDrawer from '../../components/InternProfileDrawer.jsx'
 import EmptyState from '../../components/EmptyState.jsx'
 import { EmptyNote } from '../../components/ui/Page.jsx'
 import { msg, useI18n } from '../../i18n/I18nContext.jsx'
@@ -873,6 +874,8 @@ function GroupProgress({ group, interns, totalCount, update }) {
   const [removingLessonId, setRemovingLessonId] = useState(null)
   const [withdrawing, setWithdrawing] = useState({ id: null, reason: '' })
   const [restoringId, setRestoringId] = useState(null)
+  const [profileId, setProfileId] = useState(null)
+  const closeProfile = useCallback(() => setProfileId(null), [])
   const noHomeworkId = firstLessonId(group.lessons)
   const lessons = group.lessons
 
@@ -1175,9 +1178,17 @@ function GroupProgress({ group, interns, totalCount, update }) {
                     <div className="flex items-start gap-2.5 min-w-0">
                       <Avatar name={`${i.firstName} ${i.lastName}`} size={32} />
                       <div className="min-w-0">
-                        <div className={'font-semibold ' + (i.withdrawn ? 'line-through text-navy-400 dark:text-navy-500' : '')}>
+                        <button
+                          type="button"
+                          onClick={() => setProfileId(i.id)}
+                          title={t('Открыть анкету стажёра')}
+                          className={
+                            'block text-left font-semibold rounded hover:text-sky-600 dark:hover:text-sky-400 hover:underline underline-offset-2 decoration-sky-500/40 ' +
+                            (i.withdrawn ? 'line-through text-navy-400 dark:text-navy-500' : '')
+                          }
+                        >
                           {i.lastName} {i.firstName}
-                        </div>
+                        </button>
                         <AttendanceDots intern={i} lessons={lessons} currentId={lesson.id} />
                         {i.addedByTrainer && (
                           <span
@@ -1265,6 +1276,13 @@ function GroupProgress({ group, interns, totalCount, update }) {
           )}
         </div>
       )}
+
+      <InternProfileDrawer
+        intern={interns.find((x) => x.id === profileId) || null}
+        group={group}
+        lessons={lessons}
+        onClose={closeProfile}
+      />
     </div>
   )
 }
