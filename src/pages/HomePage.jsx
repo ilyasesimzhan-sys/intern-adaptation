@@ -326,14 +326,19 @@ export default function HomePage() {
                       </span>
                       <span className="text-xs text-navy-400 dark:text-navy-500 font-normal">{formatWindow(g, t)}</span>
                     </h3>
-                    <p className="text-xs text-navy-500 dark:text-navy-400 mb-2">
-                      {t('Тренер:')}{' '}
-                      <span className="font-medium text-navy-700 dark:text-navy-200">
-                        {owner?.name || t('без владельца')}
-                      </span>
-                      {owner?.phone && <> · {owner.phone}</>}
-                      {owner?.email && <> · {owner.email}</>}
-                    </p>
+                    <div className="flex items-center gap-2.5 mt-2 mb-2.5">
+                      {owner?.photo && (
+                        <Avatar src={owner.photo} name={owner.name} position={owner.photoPosition} size={40} zoom />
+                      )}
+                      <p className="min-w-0 text-xs text-navy-500 dark:text-navy-400">
+                        {t('Тренер:')}{' '}
+                        <span className="font-medium text-navy-700 dark:text-navy-200">
+                          {owner?.name || t('без владельца')}
+                        </span>
+                        {owner?.phone && <> · {owner.phone}</>}
+                        {owner?.email && <> · {owner.email}</>}
+                      </p>
+                    </div>
                     {hasProgress && (
                       <div className="flex flex-wrap items-center gap-3 mb-3 text-xs">
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-navy-50 dark:bg-navy-800 px-2.5 py-1">

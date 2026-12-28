@@ -110,7 +110,7 @@ export default function TrainersTab() {
               }
             >
               <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <Avatar src={t.photo} name={t.name} position={t.photoPosition} size={48} />
+                <Avatar src={t.photo} name={t.name} position={t.photoPosition} size={48} zoom />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-lg">{t.name}</span>

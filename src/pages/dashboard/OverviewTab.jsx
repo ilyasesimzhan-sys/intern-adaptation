@@ -501,7 +501,7 @@ export default function OverviewTab() {
         <div className="relative flex flex-col xl:flex-row xl:items-center gap-6">
           <div className="flex items-center gap-4 flex-1 min-w-0">
             <div className="rounded-full ring-4 ring-white/20 shrink-0">
-              <Avatar src={currentTrainer?.photo} name={currentTrainer?.name} position={currentTrainer?.photoPosition} size={84} />
+              <Avatar src={currentTrainer?.photo} name={currentTrainer?.name} position={currentTrainer?.photoPosition} size={84} zoom />
             </div>
             <div className="min-w-0">
               <div className="text-sm text-sky-100/80 first-letter:uppercase">{dateText}</div>
@@ -677,7 +677,7 @@ export default function OverviewTab() {
                         <td className="py-2 pr-3 font-semibold text-navy-400">{['🥇', '🥈', '🥉'][idx] || idx + 1}</td>
                         <td className="py-2 pr-3">
                           <div className="flex items-center gap-2">
-                            <Avatar src={x.trainer.photo} name={x.trainer.name} position={x.trainer.photoPosition} size={28} />
+                            <Avatar src={x.trainer.photo} name={x.trainer.name} position={x.trainer.photoPosition} size={28} zoom />
                             <span className="font-medium">{x.trainer.name}</span>
                           </div>
                         </td>

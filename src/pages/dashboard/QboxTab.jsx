@@ -224,7 +224,7 @@ function TrainerControl({ rows }) {
                 <tr key={r.trainer.id} className="border-b border-navy-50 dark:border-navy-800 last:border-0">
                   <td className="py-2 pr-3">
                     <div className="flex items-center gap-2">
-                      <Avatar src={r.trainer.photo} name={r.trainer.name} position={r.trainer.photoPosition} size={28} />
+                      <Avatar src={r.trainer.photo} name={r.trainer.name} position={r.trainer.photoPosition} size={28} zoom />
                       <span className="font-medium">{r.trainer.name}</span>
                     </div>
                   </td>

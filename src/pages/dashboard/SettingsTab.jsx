@@ -447,7 +447,7 @@ export default function SettingsTab() {
                     </div>
                     <div className="flex items-center gap-3 rounded-xl bg-violet-50 dark:bg-violet-500/10 border border-violet-100 dark:border-violet-500/20 p-2.5">
                       <div className="rounded-full ring-2 ring-violet-400 ring-offset-2 ring-offset-violet-50 dark:ring-offset-navy-900">
-                        <Avatar src={owner?.photo} name={owner?.name} position={owner?.photoPosition} size={40} />
+                        <Avatar src={owner?.photo} name={owner?.name} position={owner?.photoPosition} size={40} zoom />
                       </div>
                       <div className="flex-1 min-w-0">
                         {admin ? (
