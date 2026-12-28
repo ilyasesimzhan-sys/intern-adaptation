@@ -183,8 +183,11 @@ export default function HomePage() {
             >
               ▶ {t('Смотреть видео-инструкцию')}
             </button>
-            <Link to="/login" className="text-sm text-navy-100 underline underline-offset-4 hover:text-white">
-              {t('Вход для тренеров')}
+            <Link
+              to="/login"
+              className="btn bg-violet-600 text-white ring-2 ring-white/40 hover:bg-violet-500 hover:ring-white/70 shadow-lg shadow-violet-600/40 hover:-translate-y-0.5 transition"
+            >
+              🔑 {t('Вход для тренеров')}
             </Link>
           </div>
           <div className="grid grid-cols-3 gap-2 sm:gap-3 mt-8 max-w-xl">
