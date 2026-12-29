@@ -18,6 +18,18 @@ import CertificateSheet, { CERT_W, CERT_H, CERT_COLORS } from '../components/Cer
 import { canManageGroup } from '../lib/roles'
 import { useI18n } from '../i18n/I18nContext.jsx'
 
+// Догружает все начертания Nunito именно для букв этого листа (казахские буквы лежат в отдельном файле шрифта).
+// Без интернета до серверов шрифтов не ждём дольше 8 секунд — тогда лист выйдет обычным шрифтом.
+async function loadSheetFonts(text) {
+  if (!document.fonts?.load) return
+  const all = Promise.all([400, 700, 800].map((w) => document.fonts.load(`${w} 20px Nunito`, text)))
+    .then(() => document.fonts.ready)
+    .catch(() => {})
+  await Promise.race([all, new Promise((r) => setTimeout(r, 8000))])
+  // Даём листу перерисоваться: после загрузки шрифта размеры текста подбираются заново.
+  await new Promise((r) => setTimeout(r, 50))
+}
+
 export default function CertificatePage() {
   const { t } = useI18n()
   const { internId } = useParams()
@@ -113,7 +125,8 @@ export default function CertificatePage() {
   const percent = examPercent(activeAnswers)
   const examDate = getActiveExamDate(intern)
   const period = trainingPeriod(group?.lessons)
-  const issueDate = group?.endDate ? formatDate(group.endDate) : formatDate(new Date().toISOString())
+  // Уведомление выдаётся по итогам экзамена, поэтому дата выдачи — дата экзамена (или пересдачи).
+  const issueDate = formatDate(examDate || new Date().toISOString())
   const weakTopics = isPassed ? [] : getWeakTopics(intern)
   // Комментарий тренера, если это не автоподсказка «Повторить темы…» (темы и так перечислены на листе).
   const comment = (intern.examFinalComment || '').trim()
@@ -124,7 +137,7 @@ export default function CertificatePage() {
     setDownloading(true)
     try {
       // Без загруженного Nunito html2canvas нарисовал бы текст запасным шрифтом.
-      await document.fonts?.ready
+      await loadSheetFonts(certRef.current.textContent)
       await html2pdf()
         .set({
           margin: 0,

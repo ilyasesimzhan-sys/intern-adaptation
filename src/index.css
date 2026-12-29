@@ -44,3 +44,9 @@ h1, h2 {
 div:has(> [data-field-error]) .field-input {
   @apply border-danger-500 bg-danger-50 dark:border-danger-500 dark:bg-danger-500/10;
 }
+
+/* html2canvas измеряет высоту строки служебной картинкой 1×1; Tailwind делает картинки блочными,
+   и текст в PDF съезжал вниз, на соседние строки. */
+img[src^='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP'] {
+  display: inline !important;
+}

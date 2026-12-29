@@ -50,6 +50,37 @@ function TopicList({ topics, color }) {
   )
 }
 
+// Основной блок: ФИО уменьшается, пока не встанет в одну строку, а весь блок — пока не поместится над подвалом.
+// Иначе при длинном ФИО или названии группы текст наезжал на даты внизу листа.
+const BLOCK_TOP = 236
+const BLOCK_MAX_H = 614 - BLOCK_TOP - 10
+const NAME_FONT_MIN = 26
+const BLOCK_SCALE_MIN = 0.6
+
+function useBlockFit(nameMax, key) {
+  const blockRef = useRef(null)
+  const nameRef = useRef(null)
+  const [fit, setFit] = useState({ name: nameMax, k: 1 })
+  const [fontsLoaded, setFontsLoaded] = useState(false)
+  // После загрузки шрифта ширина текста меняется — подбираем размер заново.
+  useEffect(() => {
+    let alive = true
+    document.fonts?.ready.then(() => alive && setFontsLoaded(true))
+    return () => {
+      alive = false
+    }
+  }, [])
+  useLayoutEffect(() => setFit({ name: nameMax, k: 1 }), [nameMax, key, fontsLoaded])
+  useLayoutEffect(() => {
+    const block = blockRef.current
+    const name = nameRef.current
+    if (!block || !name) return
+    if (name.scrollWidth > name.clientWidth && fit.name > NAME_FONT_MIN) setFit((f) => ({ ...f, name: f.name - 1 }))
+    else if (block.offsetHeight > BLOCK_MAX_H && fit.k > BLOCK_SCALE_MIN) setFit((f) => ({ ...f, k: f.k - 0.02 }))
+  }, [fit, key, fontsLoaded])
+  return { blockRef, nameRef, k: fit.k, nameFont: fit.name, nameWraps: fit.name <= NAME_FONT_MIN }
+}
+
 // Сам лист уведомления о завершении АП (или о результате, если экзамен не сдан) — его же html2pdf снимает в PDF.
 const CertificateSheet = forwardRef(function CertificateSheet(
   { kind, fullName, details, groupName, result, footer, recommendation, topics = [] },
@@ -58,7 +89,11 @@ const CertificateSheet = forwardRef(function CertificateSheet(
   const isPassed = kind === 'passed'
   const tone = TONES[kind]
   const showTopics = !isPassed && topics.length > 0
-  const leftWidth = isPassed ? 640 : showTopics ? 490 : 900
+  const leftWidth = showTopics ? 490 : 900
+  const { blockRef, nameRef, k, nameFont, nameWraps } = useBlockFit(
+    isPassed ? 44 : 34,
+    [kind, fullName, details, groupName, result, recommendation, showTopics].join('\n'),
+  )
   return (
     <div
       ref={ref}
@@ -72,7 +107,10 @@ const CertificateSheet = forwardRef(function CertificateSheet(
         fontFamily: FONT,
       }}
     >
-      <KtLogoMark color={C.watermark} style={{ position: 'absolute', left: 656, top: 192, width: 400, height: 420 }} />
+      {/* Отступы — на обёртке: у самого svg с position: absolute знак в PDF пропадает. */}
+      <div style={{ position: 'absolute', left: 656, top: 192, width: 400, height: 420 }}>
+        <KtLogoMark color={C.watermark} style={{ width: 400, height: 420 }} />
+      </div>
       <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 24, background: C.navy }} />
       <div style={{ position: 'absolute', left: 24, top: 0, bottom: 0, width: 7, background: C.sky }} />
       <div
@@ -91,19 +129,28 @@ const CertificateSheet = forwardRef(function CertificateSheet(
 
       {/* Основной текст */}
       {/* У уведомления больше текста (рекомендации), поэтому оно плотнее и шире — так всё помещается над подвалом. */}
-      <div style={{ position: 'absolute', left: 85, top: 236, width: leftWidth }}>
-        <div style={{ fontSize: 40, fontWeight: 800, letterSpacing: '0.32em', lineHeight: 1.2 }}>
+      <div ref={blockRef} style={{ position: 'absolute', left: 85, top: BLOCK_TOP, width: leftWidth }}>
+        <div style={{ fontSize: 40 * k, fontWeight: 800, letterSpacing: '0.32em', lineHeight: 1.2 }}>
           УВЕДОМЛЕНИЕ
         </div>
-        <div style={{ fontSize: 18, fontWeight: 700, color: C.sky, letterSpacing: '0.04em', marginTop: 6 }}>
+        <div style={{ fontSize: 18 * k, fontWeight: 700, color: C.sky, letterSpacing: '0.04em', marginTop: 6 * k }}>
           {isPassed ? 'о завершении адаптационной программы' : 'о результате адаптационной программы'}
         </div>
-        <div style={{ width: 73, height: 4, background: C.sky, borderRadius: 2, marginTop: 14 }} />
-        <div style={{ fontSize: isPassed ? 44 : 34, fontWeight: 800, lineHeight: 1.15, marginTop: isPassed ? 18 : 10 }}>
+        <div style={{ width: 73, height: 4, background: C.sky, borderRadius: 2, marginTop: 14 * k }} />
+        <div
+          ref={nameRef}
+          style={{
+            fontSize: nameFont * k,
+            fontWeight: 800,
+            lineHeight: 1.2,
+            marginTop: (isPassed ? 18 : 10) * k,
+            whiteSpace: nameWraps ? 'normal' : 'nowrap',
+          }}
+        >
           {fullName}
         </div>
-        <div style={{ fontSize: 17, color: C.muted, marginTop: 6 }}>{details}</div>
-        <div style={{ fontSize: isPassed ? 19 : 17, lineHeight: isPassed ? 1.6 : 1.5, marginTop: isPassed ? 20 : 8 }}>
+        <div style={{ fontSize: 17 * k, color: C.muted, marginTop: 4 * k }}>{details}</div>
+        <div style={{ fontSize: (isPassed ? 19 : 17) * k, lineHeight: isPassed ? 1.6 : 1.5, marginTop: (isPassed ? 20 : 8) * k }}>
           {isPassed ? (
             <>
               успешно прошёл(-ла) адаптационную программу
@@ -122,22 +169,24 @@ const CertificateSheet = forwardRef(function CertificateSheet(
             </>
           )}
         </div>
+        {/* Именно flex, не inline-flex: html2canvas рисует фон inline-flex поверх текста, и результат в PDF пропадал. */}
         <div
           style={{
-            display: 'inline-flex',
+            display: 'flex',
+            width: 'fit-content',
             alignItems: 'center',
             gap: 28,
-            marginTop: isPassed ? 20 : 10,
+            marginTop: (isPassed ? 20 : 10) * k,
             padding: isPassed ? '12px 22px' : '8px 18px',
             borderRadius: 6,
             background: tone.bg,
           }}
         >
-          <span style={{ fontSize: 15, color: tone.label }}>Результат</span>
-          <span style={{ fontSize: 26, fontWeight: 800, color: tone.value }}>{result}</span>
+          <span style={{ fontSize: 15 * k, color: tone.label }}>Результат</span>
+          <span style={{ fontSize: 26 * k, fontWeight: 800, color: tone.value }}>{result}</span>
         </div>
         {!isPassed && recommendation && (
-          <div style={{ fontSize: 14, lineHeight: 1.45, marginTop: 10, maxHeight: 14 * 1.45 * 3, overflow: 'hidden' }}>
+          <div style={{ fontSize: 14 * k, lineHeight: 1.45, marginTop: 10 * k, maxHeight: 14 * k * 1.45 * 3, overflow: 'hidden' }}>
             <span style={{ fontWeight: 700 }}>{showTopics ? 'Комментарий тренера: ' : 'Рекомендации: '}</span>
             {recommendation}
           </div>
